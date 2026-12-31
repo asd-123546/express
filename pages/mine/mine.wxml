@@ -1,0 +1,44 @@
+<view class="wrap">
+<view class="hint center" wx:if="{{loading && !records.length}}">正在加载…</view>
+<view class="error" wx:if="{{error}}" bindtap="refresh">{{error}} · 点击重试</view>
+<view class="segments">
+<view class="segment {{!accepted?'active':''}}" data-key="accepted" data-value="{{false}}" bindtap="filter">我发布的</view>
+<view class="segment {{accepted?'active':''}}" data-key="accepted" data-value="{{true}}" bindtap="filter">我承接的</view>
+</view>
+<view class="chips">
+<view wx:for="{{filters}}" wx:key="id" data-key="status" data-value="{{item.id}}" bindtap="filter" class="chip {{item.id===status?'active':''}}">{{item.name}} {{item.count}}</view>
+</view>
+<view wx:for="{{records}}" wx:key="id" class="ticket" data-page="detail?id={{item.id}}" bindtap="go">
+ <view class="between">
+<view class="row">
+<text class="tag {{item.scene}}">{{item.category}}</text>
+<text class="small muted">{{item.state}}</text>
+</view>
+<text class="{{item.reward===null?'muted':'price'}}">{{item.money}}</text>
+</view>
+ <view class="h2">{{item.title}}</view>
+ <view class="way">
+<view class="row">
+<view class="dot">
+</view>
+<text class="clip">{{item.origin}}</text>
+</view>
+<view class="row">
+<view class="dot to">
+</view>
+<text class="clip">{{item.dest}}</text>
+</view>
+</view>
+ <view class="between muted">
+<text>{{item.time}} 发布</text>
+<text>{{item.due}}{{item.expected?' 前送达':''}}</text>
+</view>
+ <view class="score" wx:if="{{item.why}}">{{item.score}} 分　{{item.why}}</view>
+ <view class="between divider">
+<text class="muted">{{item.no}}</text>
+<text class="accent small bold">{{accepted && item.status==='ACCEPTED'?'去执行':accepted && item.status==='IN_PROGRESS'?'上传凭证':!accepted && item.status==='WAIT_CONFIRM'?'核对交付':'查看详情'}}　›</text>
+</view>
+</view>
+<button wx:if="{{hasMore}}" class="weak" bindtap="more" disabled="{{busy}}">加载更多</button>
+<view wx:if="{{!loading && !error && !records.length}}" class="empty">{{empty || '暂时没有记录'}}</view>
+</view>

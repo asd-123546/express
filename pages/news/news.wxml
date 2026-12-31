@@ -1,0 +1,43 @@
+<view class="wrap">
+<view class="hint center" wx:if="{{loading && !records.length}}">正在加载…</view>
+<view class="error" wx:if="{{error}}" bindtap="refresh">{{error}} · 点击重试</view>
+<view wx:if="{{!error}}">
+<view class="segments">
+<view class="segment {{!ann?'active':''}}" data-key="ann" data-value="{{false}}" bindtap="change">通知 ({{count}})</view>
+<view class="segment {{ann?'active':''}}" data-key="ann" data-value="{{true}}" bindtap="change">校园公告</view>
+</view>
+<view class="chips" wx:if="{{!ann}}">
+<text wx:for="{{groups}}" wx:key="id" class="chip {{group===item.id?'active':''}}" data-key="group" data-value="{{item.id}}" bindtap="change">{{item.name}}</text>
+<text class="chip {{unread?'active':''}}" data-key="unread" data-value="{{!unread}}" bindtap="change">仅未读</text>
+</view>
+<view wx:if="{{ann}}">
+<view class="chips">
+<text wx:for="{{filters}}" wx:key="id" class="chip {{category===item.id?'active':''}}" data-key="category" data-value="{{item.id}}" bindtap="change">{{item.name}}</text>
+</view>
+<view class="row gap">
+<picker class="grow" mode="date" data-key="from" value="{{from}}" bindchange="filterDate">
+<view class="field">{{from||'开始日期'}}</view>
+</picker>
+<text>至</text>
+<picker class="grow" mode="date" data-key="to" value="{{to}}" bindchange="filterDate">
+<view class="field">{{to||'结束日期'}}</view>
+</picker>
+<text class="link" bindtap="clearDate">重置</text>
+</view>
+<view class="gap">
+</view>
+</view>
+<view wx:for="{{records}}" wx:key="id" class="card" data-index="{{index}}" bindtap="open">
+<view class="row">
+<text class="tag">{{item.top?'置顶 · ':''}}{{item.label}}</text>
+<view class="dot" wx:if="{{!ann && !item.readAt}}">
+</view>
+<text class="bold">{{item.title}}</text>
+</view>
+<view class="gap small" wx:if="{{!ann}}">{{item.content}}</view>
+<view class="hint">{{item.time}}</view>
+</view>
+<button wx:if="{{hasMore}}" class="weak" bindtap="more" disabled="{{busy}}">加载更多</button>
+<view wx:if="{{!loading && !error && !records.length}}" class="empty">{{empty || '暂时没有记录'}}</view>
+</view>
+</view>

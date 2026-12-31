@@ -1,0 +1,96 @@
+<view class="wrap">
+<view class="hint center" wx:if="{{loading && !records.length}}">正在加载…</view>
+<view class="error" wx:if="{{error}}" bindtap="refresh">{{error}} · 点击重试</view>
+<view class="chips">
+<view wx:for="{{categories}}" wx:key="id" data-index="{{index}}" bindtap="choose" class="chip {{item.id===cat.id?'active':''}}">{{item.name}}</view>
+</view>
+<view class="error" wx:if="{{needsPhone}}" bindtap="go" data-page="edit">请先补充个人手机号 ›</view>
+<view class="card">
+<view class="between"><view class="h2">任务信息</view><text class="link" bindtap="saveDraft">保存草稿</text><text wx:if="{{hasDraft}}" class="link" bindtap="restoreDraft">恢复草稿</text></view>
+<view class="hint">草稿仅在本机保存任务信息和报酬，不保存取件码、地址和电话。</view>
+<view class="label">标题</view>
+<input type="text" data-key="title" value="{{title}}" placeholder="用一句话说明需要什么帮助" maxlength="40" bindinput="input" />
+<view class="label">任务说明</view>
+<textarea data-key="description" value="{{description}}" placeholder="数量、注意事项等，勿填写手机号或取件码" maxlength="500" bindinput="input" />
+<view wx:if="{{cat.scene==='EXPRESS'}}">
+<view class="label">快递公司</view>
+<input type="text" data-key="company" value="{{company}}" placeholder="可选" maxlength="100" bindinput="input" />
+<view class="label">取件码或运单号</view>
+<input type="text" data-key="code" value="{{code}}" placeholder="仅发布者和履约中的承接人可见" maxlength="100" bindinput="input" />
+</view>
+<view wx:if="{{cat.scene!=='EXPRESS'}}">
+<view class="label">物品名称或商品清单</view>
+<input type="text" data-key="item" value="{{item}}" placeholder="填写名称及规格" maxlength="100" bindinput="input" />
+<view class="label">数量</view>
+<input type="number" data-key="quantity" value="{{quantity}}" placeholder="1 至 999" maxlength="3" bindinput="input" />
+</view>
+<view wx:if="{{cat.scene==='PURCHASE'}}">
+<view class="label">购物预算（元）</view>
+<input type="digit" data-key="budget" value="{{budget}}" placeholder="可选，线下协商" maxlength="100" bindinput="input" />
+<view class="between gap">允许替代商品<switch checked="{{substitute}}" color="#087955" data-key="substitute" bindchange="input"/>
+</view>
+<view wx:if="{{substitute}}">
+<view class="label">替代说明</view>
+<input type="text" data-key="rule" value="{{rule}}" placeholder="可接受的替代品" maxlength="100" bindinput="input" />
+</view>
+</view>
+<view wx:if="{{cat.scene==='DELIVERY'}}">
+<view class="label">交接备注</view>
+<input type="text" data-key="handover" value="{{handover}}" placeholder="可选" maxlength="100" bindinput="input" />
+</view>
+</view>
+<view class="card">
+<view class="between">
+<view class="h2">取送路线</view>
+<text class="link" data-page="address" bindtap="go">管理地址</text>
+</view>
+<view class="error" wx:if="{{changed}}">已同步修改后的常用地址，请核对地点和联系人。</view>
+<view class="between gap">
+<text class="bold">取件或购买地点</text>
+<picker range="{{addresses}}" range-key="text" data-key="pickup" bindchange="selectAddress">
+<text class="link">从常用地址选择 ›</text>
+</picker>
+</view>
+<input bindinput="manual" data-key="pickup" value="{{pickup}}" placeholder="具体地点，如北门驿站"/>
+<view class="row gap">
+<input class="grow" data-key="campus" value="{{campus}}" bindinput="manual" placeholder="校区（选填）"/>
+<input class="grow" data-key="area" value="{{area}}" bindinput="manual" placeholder="区域（选填）"/>
+</view>
+<view class="between gap">
+<text class="bold">送达地点</text>
+<picker range="{{addresses}}" range-key="text" data-key="destination" bindchange="selectAddress">
+<text class="link">从常用地址选择 ›</text>
+</picker>
+</view>
+<input bindinput="manual" data-key="destination" value="{{destination}}" placeholder="具体地点，如宿舍楼下"/>
+<view class="row gap">
+<input class="grow" data-key="destCampus" value="{{destCampus}}" bindinput="manual" placeholder="校区（选填）"/>
+<input class="grow" data-key="destArea" value="{{destArea}}" bindinput="manual" placeholder="区域（选填）"/>
+</view>
+<view class="label">联系人</view>
+<input type="text" data-key="contact" value="{{contact}}" placeholder="姓名" maxlength="100" bindinput="input" />
+<view class="label">联系电话</view>
+<input type="number" data-key="phone" value="{{phone}}" placeholder="11 位手机号码" maxlength="11" bindinput="input" />
+</view>
+<view class="card">
+<view class="h2">时间与报酬</view>
+<view class="between gap">
+<text>期望送达（选填）</text>
+<text class="link" bindtap="clear">清空</text>
+</view>
+<view class="row">
+<picker class="grow" mode="date" value="{{day}}" start="{{today}}" data-key="day" bindchange="input">
+<view class="field">{{day||'选择日期'}}</view>
+</picker>
+<picker class="grow" mode="time" value="{{time}}" data-key="time" bindchange="input">
+<view class="field">{{time||'选择时间'}}</view>
+</picker>
+</view>
+<view class="chips"><text wx:for="{{[30,60,120]}}" wx:key="*this" class="chip" data-minutes="{{item}}" bindtap="quick">{{item}} 分钟后</text></view>
+<view class="label">跑腿报酬（元）</view>
+<view class="chips"><text wx:for="{{[3,5,8,10]}}" wx:key="*this" class="chip" data-reward="{{item}}" bindtap="quick">¥ {{item}}</text></view>
+<input type="digit" data-key="reward" value="{{reward}}" placeholder="可选，最多两位小数" maxlength="100" bindinput="input" />
+<view class="hint">报酬仅用于约定与记账，平台不提供支付。</view>
+</view>
+<button disabled="{{busy || needsPhone || loading || error}}" bindtap="submit">确认发布</button>
+</view>

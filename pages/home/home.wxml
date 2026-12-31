@@ -1,0 +1,67 @@
+<view class="wrap">
+  <view class="between greeting">
+    <view>
+      <view class="title">你好，{{user.nickname}}</view>
+      <view class="row small muted"><image class="next" src="/icons/pin.png"/>{{user.campus||'请完善校区'}} {{user.area}}</view>
+    </view>
+    <button class="mini light" wx:if="{{guest}}" data-page="login" bindtap="go">登录　›</button>
+    <view wx:if="{{!guest}}" class="round" data-page="news" bindtap="go">
+      <image class="icon" src="/icons/bell-on.png"/>
+      <text class="badge" wx:if="{{unread}}">{{unread}}</text>
+    </view>
+  </view>
+  <view class="error" wx:if="{{error}}" bindtap="refresh">{{error}} · 点击重试</view>
+  <view class="hero">
+    <image class="heroArt" src="/icons/rider.png" mode="aspectFit"/>
+    <view class="heroText">
+      <view class="heroTitle">校园里的</view>
+      <view class="heroTitle">顺路小帮手</view>
+      <view class="heroNote">有事要忙，找同学帮忙</view>
+      <button data-page="post" bindtap="go">＋　发布需求</button>
+    </view>
+  </view>
+  <view class="services">
+    <view class="service" wx:for="{{categories}}" wx:key="id" data-page="post?id={{item.id}}" bindtap="go">
+      <image src="/icons/{{item.scene}}.png" mode="aspectFit"/>
+      <view>{{item.name}}</view>
+    </view>
+  </view>
+  <view class="row notice" data-page="news?tab=1" bindtap="go">
+    <text class="accent bold small">校园公告</text>
+    <text class="grow small clip">{{guest?'登录后查看校园公告和订单消息':(notice.title||'查看校园公告')}}</text>
+    <image src="/icons/arrow.png" class="next"/>
+  </view>
+  <view class="between quickLinks">
+<text data-page="mine" bindtap="go">我的订单　›</text>
+<text data-page="mine?accepted=1" bindtap="go">我承接的　›</text>
+<text data-page="address" bindtap="go">常用地址　›</text>
+</view>
+<view class="card" wx:if="{{active.length}}">
+<view class="h2">正在处理</view>
+<view class="between divider" wx:for="{{active}}" wx:key="id" data-page="detail?id={{item.id}}" bindtap="go"><text class="clip grow">{{item.title}}</text><text class="link">{{item.state}} ›</text></view>
+</view>
+<view class="between section">
+    <view class="title">{{guest?'任务示例':'为你推荐'}}</view>
+    <text class="link" data-page="hall?rec=1" bindtap="go">{{guest?'登录查看大厅':'全部推荐'}}　›</text>
+  </view>
+  <view wx:for="{{records}}" wx:key="id" class="ticket" data-page="detail?id={{item.id}}" bindtap="go">
+    <view class="between">
+      <view class="row">
+        <text class="tag {{item.scene}}">{{item.category}}</text>
+        <text class="small muted">{{guest?'示例':item.state}}</text>
+      </view>
+      <text class="{{item.reward===null?'muted':'price'}}">{{item.money}}</text>
+    </view>
+    <view class="h2">{{item.title}}</view>
+    <view class="way">
+      <view class="row"><view class="dot"></view><text class="clip">{{item.origin}}</text></view>
+      <view class="row"><view class="dot to"></view><text class="clip">{{item.dest}}</text></view>
+    </view>
+    <view wx:if="{{!guest}}">
+      <view class="between muted"><text>{{item.time}} 发布</text><text>{{item.due}}{{item.expected?' 前送达':''}}</text></view>
+      <view class="score" wx:if="{{item.why}}">{{item.score}} 分　{{item.why}}</view>
+      <view class="between divider"><text class="muted">{{item.no}}</text><text class="accent small bold">查看详情　›</text></view>
+    </view>
+  </view>
+  <view wx:if="{{!loading && !error && !records.length}}" class="empty">{{empty}}</view>
+</view>

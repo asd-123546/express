@@ -1,0 +1,45 @@
+<view class="wrap">
+<view class="hint center" wx:if="{{loading && !records.length}}">正在加载…</view>
+<view class="error" wx:if="{{error}}" bindtap="refresh">{{error}} · 点击重试</view>
+<view class="card balance">
+<view>累计约定报酬</view>
+<view class="amount">{{totalMoney}}</view>
+<view class="between gap">
+<text>累计完成 {{all.count}} 单</text>
+<text>本月 {{month.count}} 单 · {{monthMoney}}</text>
+</view>
+</view>
+<view class="hint">仅记录发布者确认完成的约定报酬，不代表已收款。冲正账单不计入汇总。</view>
+<view class="card gap">
+<view class="between"><text class="bold">近 30 天趋势</text><text class="accent">本周 {{weekMoney}}</text></view>
+<view class="bars"><view class="column" wx:for="{{bars}}" wx:key="label" data-index="{{index}}" bindtap="inspect"><view class="fill" style="height:{{item.height}}rpx"></view></view></view>
+<view class="hint">{{selected||'点柱状图查看每日金额'}}</view>
+<view class="divider bold">本月分类</view>
+<view wx:for="{{categories}}" wx:key="label" class="gap"><view class="between small"><text>{{item.label}} · {{item.count}} 单</text><text>{{item.money}}</text></view><view class="fill" style="width:{{item.width}}%"></view></view>
+<view class="hint" wx:if="{{!categories.length}}">本月还没有收入记录</view>
+</view>
+<view class="title section">账单明细</view>
+<view class="row gap">
+<picker class="grow" mode="date" data-key="from" value="{{from}}" bindchange="filterDate">
+<view class="field">{{from||'开始日期'}}</view>
+</picker>
+<text>至</text>
+<picker class="grow" mode="date" data-key="to" value="{{to}}" bindchange="filterDate">
+<view class="field">{{to||'结束日期'}}</view>
+</picker>
+<text class="link" bindtap="clearDate">重置</text>
+</view>
+<view class="gap">
+</view>
+<view wx:for="{{records}}" wx:key="id" class="card" data-page="detail?id={{item.orderId}}" bindtap="go">
+<view class="between">
+<text class="bold">{{item.category}}</text>
+<text class="accent bold">{{item.money}}</text>
+</view>
+<view class="muted">{{item.no}}</view>
+<view class="hint">{{item.time}} 完成　{{item.status==='VALID'?'已记录':'已冲正'}}</view>
+<text class="orange small" wx:if="{{item.reason}}">{{item.reason}}</text>
+</view>
+<button wx:if="{{hasMore}}" class="weak" bindtap="more" disabled="{{busy}}">加载更多</button>
+<view wx:if="{{!loading && !error && !records.length}}" class="empty">{{empty || '暂时没有记录'}}</view>
+</view>

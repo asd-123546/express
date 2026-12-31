@@ -1,0 +1,17 @@
+<view class="wrap">
+<view class="error" wx:if="{{error}}" bindtap="refresh">{{error}} · 点击重试</view>
+<view class="hint center" wx:if="{{loading}}">正在加载…</view>
+<view class="card balance"><view class="amount">{{user.balance}} 分</view><view>{{user.grade}} · 认证后同时可接 {{user.cap}} 单</view></view>
+<view class="card"><view class="h2">计分规则</view>
+<view class="hint">初始 80 分，最低 0 分，最高 100 分。完成 +1，五星 +2，开始前放弃 −3。核实有责超时 −5，投诉成立 −10，虚假完成 −20。</view>
+<view class="hint">90 分起为优秀，60 至 79 分限接一单，低于 60 分暂停接单。对扣分有异议可申请复核。</view></view>
+<view class="card" wx:for="{{records}}" wx:key="id">
+<view class="between"><text class="bold grow">{{item.reason}}</text><text class="accent bold">{{item.points}} 分</text></view>
+<view class="hint">{{item.time}} · 变动后 {{item.balance}} 分 · 订单 #{{item.orderId}}</view>
+<view class="link" wx:if="{{item.canAppeal}}" data-id="{{item.id}}" bindtap="choose">申请复核 ›</view>
+<view wx:if="{{item.appeal}}">{{item.status}}　{{item.result||''}}</view>
+<view wx:if="{{selected===item.id}}"><textarea value="{{content}}" data-key="content" bindinput="input" maxlength="500" placeholder="填写需要复核的事实"/><button class="gap" bindtap="submit" disabled="{{busy}}">提交申诉</button></view>
+</view>
+<button wx:if="{{hasMore}}" bindtap="more" class="light">加载更多</button>
+<view class="empty" wx:if="{{!records.length && !loading && !error}}">暂无分数变化</view>
+</view>

@@ -1,0 +1,33 @@
+<view class="wrap">
+<view class="error" wx:if="{{error}}" bindtap="refresh">{{error}} · 点击重试</view>
+<view class="row card" data-page="edit" bindtap="go">
+<image wx:if="{{avatar}}" src="{{avatar}}" class="avatar" mode="aspectFill"/>
+<view wx:if="{{!avatar}}" class="avatar">{{initial}}</view>
+<view class="grow">
+<view class="title">{{user.nickname}}</view>
+<view class="muted">{{user.phone||'请补充手机号'}} · ID {{user.id}}</view>
+</view>
+<text class="link">编辑 ›</text>
+</view>
+<view class="card">
+<view class="between" data-page="runner" bindtap="go"><text class="bold">跑腿员认证</text><text class="link">{{verification}} ›</text></view>
+<view class="between divider" data-page="credit" bindtap="go"><text>信用 {{user.balance}} 分 · {{user.grade}}</text><text class="link">记录与申诉 ›</text></view>
+<view class="hint">累计完成 {{user.metrics.completed||0}} 单 · {{user.verification==='APPROVED'?'当前接单上限 '+user.cap+' 单':'通过认证后可接单'}}</view>
+</view>
+<view class="card balance" data-page="income" bindtap="go">
+<view class="between">
+<text>本月约定报酬</text>
+<text class="small">查看明细　›</text>
+</view>
+<view class="amount">{{amount}}</view>
+<view class="muted">本月完成 {{count}} 单 · 仅统计，不涉及收款</view>
+</view>
+<view class="card menuCard">
+<view class="menu" wx:for="{{links}}" wx:key="url" data-page="{{item.url}}" bindtap="go">
+<image src="/icons/{{item.icon}}-on.png" class="icon"/>
+<text class="grow">{{item.text}}</text>
+<image class="next" src="/icons/arrow.png"/>
+</view>
+</view>
+<button class="weak" bindtap="logout">退出登录</button>
+</view>

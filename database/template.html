@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>青禾校园跑腿平台数据库与接口设计</title>
+<style>
+*{box-sizing:border-box}html{scroll-padding-top:20px}body{margin:0;background:#f4f7f5;color:#203931;font:15px/1.8 "Microsoft YaHei",sans-serif}
+aside{position:fixed;width:266px;top:0;bottom:0;padding:24px 15px;background:#123b34;color:#fff;overflow:auto;scrollbar-width:thin}
+aside>a{display:block;color:#f3faf7;padding:5px 10px;font-size:14px;border-radius:6px}aside a:hover,aside a.current{background:#28554c;color:white}
+aside code{color:#afd6c8;font-size:11px}aside h4{color:#9fc8ba;margin:21px 10px 4px;font-size:12px}aside b{display:block;font-size:20px;margin:0 10px 16px}
+main{margin-left:266px;padding:32px clamp(16px,3vw,54px) 60px;max-width:1520px}
+h1,h2,h3,p{margin:0 0 12px}h1{font-size:30px;line-height:1.4}h2{font-size:22px}h3{font-size:16px;margin-top:20px}h2 code{font-weight:400;color:#52776c}
+small{font-size:13px;font-weight:bold;color:#19745a;letter-spacing:1px}a,summary{color:#087256;text-decoration:none;cursor:pointer}
+a:hover{text-decoration:underline}section{margin:0 0 25px;background:white;border:1px solid #dce8e2;padding:clamp(16px,2vw,34px);border-radius:14px}
+section:target{border-color:#3f986e}p{color:#4f685f}code,pre{font-family:Consolas,monospace;line-height:1.55}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}
+td,th{padding:10px 12px;border-bottom:1px solid #e0ebe6;vertical-align:top;white-space:nowrap}
+td:last-child{min-width:180px;white-space:normal;overflow-wrap:anywhere}th{background:#e9f3ed;color:#345e50}
+pre{overflow:auto;white-space:pre-wrap;background:#f0f5f3;padding:16px;border-radius:8px}ul{padding-left:20px}
+input{width:100%;padding:12px 14px;border:1px solid #b1cbbe;border-radius:8px;font:inherit;margin-bottom:14px}
+svg{width:100%;min-width:700px;display:block}svg text{font:15px "Microsoft YaHei",sans-serif;fill:#214e42;text-anchor:middle}
+svg .caption{font:13px Consolas,monospace;fill:#57766c}svg path{stroke:#7dafa0;stroke-width:1.7;fill:none}
+svg rect{fill:#f3f9f6;stroke:#aed2c3;rx:8}svg a:hover rect{stroke:#178361;stroke-width:2.5}svg .main rect{fill:#096b51}svg .main text{fill:#fff}
+.facts{display:flex;gap:16px 34px;flex-wrap:wrap;padding:15px 0 5px;color:#20684d;border-top:1px solid #dce8e2}
+.facts b{font-size:24px;margin-right:5px}#results{padding:0 0 14px;overflow-wrap:anywhere}#results a{margin-right:16px}
+@media(max-width:840px){aside{position:static;width:100%;padding:12px}aside b,aside h4,aside a:not(.base){display:none}aside a{display:inline-block}main{margin:0;padding:12px}h1{font-size:22px}}
+@media print{aside,input,#results{display:none}main{margin:0;padding:0}section{border:0;break-before:page}table{font-size:11px}td,th{white-space:normal;padding:6px}tr{break-inside:avoid}svg{min-width:0}}
+</style>
+<aside><b>青禾校园跑腿</b><a class="base" href="#overview">核心实体关系</a><a class="base" href="#dictionary">数据字典</a><a class="base" href="#api">后端接口目录</a>@@nav@@</aside>
+<main>
+<section id="overview"><small>青禾校园跑腿平台　/　V1.3</small>
+<h1>数据库与后端接口设计</h1>
+<p>小程序和管理台通过 HTTP 访问 Node.js 业务服务。服务端校验会话、角色和订单状态，再由 SQLite 事务保存业务记录。</p>
+<div class="facts"><span><b>@@tables@@</b> 张表</span><span><b>@@fields@@</b> 个字段</span><span><b>@@links@@</b> 条外键</span><span><b>@@routes@@</b> 个接口</span></div>
+<h3>订单主流程的实体关系</h3>
+<div class="scroll"><svg viewBox="0 0 950 328" role="img" aria-label="用户、分类、订单、事件、凭证、消息、评价与收入的核心关系图">
+<path d="M185 84H276V132H372 M185 246H276V198H372 M560 165H648V32H758 M648 165V296H758 M648 98H758 M648 165H758 M648 230H758"/>
+<a href="#users"><rect x="5" y="52" width="180" height="64"/><text x="95" y="80">校园用户</text><text x="95" y="100" class="caption">users</text></a>
+<a href="#categories"><rect x="5" y="214" width="180" height="64"/><text x="95" y="242">订单分类</text><text x="95" y="262" class="caption">categories</text></a>
+<text x="230" y="70">1 对多</text><text x="230" y="233">1 对多</text>
+<a class="main" href="#orders"><rect x="372" y="110" width="188" height="110"/><text x="466" y="142">跑腿订单</text><text x="466" y="167" class="caption">orders</text><text x="466" y="195" class="caption">id · no · status</text></a>
+<a href="#events"><rect x="758" y="5" width="185" height="54"/><text x="850" y="28">进度事件</text><text class="caption" x="850" y="47">events</text></a>
+<a href="#attachments"><rect x="758" y="71" width="185" height="54"/><text x="850" y="94">履约凭证</text><text class="caption" x="850" y="113">attachments</text></a>
+<a href="#messages"><rect x="758" y="138" width="185" height="54"/><text x="850" y="161">订单消息</text><text class="caption" x="850" y="180">messages</text></a>
+<a href="#evaluations"><rect x="758" y="203" width="185" height="54"/><text x="850" y="226">服务评价</text><text class="caption" x="850" y="245">evaluations</text></a>
+<a href="#income"><rect x="758" y="269" width="185" height="54"/><text x="850" y="292">收入账单</text><text class="caption" x="850" y="311">income</text></a>
+<text x="702" y="24">1 至多条</text><text x="702" y="90">0 至多条</text><text x="702" y="157">0 至多条</text><text x="702" y="222">0 或 1 条</text><text x="702" y="288">0 或 1 条</text>
+</svg></div>
+<p>点击实体查看字段和外键。每单必须有一位发布者，可有一位当前接单人，两者不能相同。每次接单会增加轮次，防止新接单人访问原有聊天和凭证。图中为业务关系，数据库实际约束见下方各表。</p>
+</section>
+<section id="dictionary"><h2>数据字典</h2><p>字段类型、空值、默认值、索引和外键从实际建表 SQL 读取。字符上限由后端校验，SQLite 的 TEXT 本身不限制长度。时间以毫秒存储，统计按东八区。金额单位为分，空值表示没有约定。未另行声明的外键更新和删除使用 NO ACTION。</p>
+<input id="find" type="search" placeholder="输入表名、字段名或中文含义，例如 订单、runnerId、信用"><div id="results"></div>
+<p>订单扩展字段对应需求第 8.7 节。快递保存公司和取件码，代买保存清单、数量、预算和替代规则，代送保存物品、数量和交接说明。地址和分类使用历史快照。</p></section>
+@@sections@@
+<section id="api"><small>HTTP　/　JSON</small><h2>后端接口目录</h2>
+<p>带编号的路径用 :id 表示。用户和管理员使用独立身份，已登录指两种身份均可访问。公开接口仍受服务环境限制。接口实现模块位于 server 目录。</p>
+<input id="endpoint" type="search" placeholder="搜索方法、路径、角色或模块">
+<div class="scroll"><table><thead><tr><th>方法</th><th>路径</th><th>身份</th><th>模块</th></tr></thead><tbody>@@api@@</tbody></table></div></section>
+</main>
+<script>
+const all=[...document.querySelectorAll('main section small')].map(n=>n.parentElement).filter(n=>n.id!=='api'&&n.id!=='overview')
+const select=document.getElementById('find'),results=document.getElementById('results')
+function findTables(){
+ const q=select.value.trim().toLowerCase()
+ results.replaceChildren()
+ for(const section of all){
+   if(q&&!section.textContent.toLowerCase().includes(q))continue
+   const link=document.createElement('a')
+   link.href='#'+section.id
+   link.textContent=section.querySelector('h2').firstChild.textContent.trim()
+   results.append(link)
+ }
+ if(!results.children.length)results.textContent='没有匹配的数据表'
+}
+select.oninput=findTables
+findTables()
+document.getElementById('endpoint').oninput=function(){
+ const q=this.value.trim().toLowerCase()
+ for(const tr of document.querySelectorAll('#api tbody tr'))tr.hidden=!tr.textContent.toLowerCase().includes(q)
+}
+function mark(){
+ for(const link of document.querySelectorAll('aside a'))link.classList.toggle('current',link.hash===(location.hash||'#overview'))
+}
+window.onhashchange=mark
+mark()
+</script>
+</html>

@@ -1,0 +1,19 @@
+<view class="wrap">
+<view class="error" wx:if="{{error}}" bindtap="refresh">{{error}} · 点击重试</view>
+<view class="card">
+<view class="row">
+<image wx:if="{{avatarURL}}" class="avatar" src="{{avatarURL}}"/>
+<button class="light mini" bindtap="choose">更换头像</button>
+</view>
+<view class="label">昵称</view>
+<input type="text" data-key="nickname" value="{{nickname}}" placeholder="同学称呼" maxlength="100" bindinput="input" />
+<view class="label">手机号</view>
+<input type="number" data-key="phone" value="{{phone}}" placeholder="11 位手机号码" maxlength="11" bindinput="input" />
+<view class="label">校区</view>
+<input type="text" data-key="campus" value="{{campus}}" placeholder="例如 主校区" maxlength="100" bindinput="input" />
+<view class="label">活动区域</view>
+<input type="text" data-key="area" value="{{area}}" placeholder="例如 北区" maxlength="100" bindinput="input" />
+<view class="hint">校区和活动区域用于匹配顺路订单。</view>
+</view>
+<button bindtap="save" disabled="{{busy}}">保存资料</button>
+</view>

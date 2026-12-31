@@ -1,0 +1,70 @@
+{
+  "pages": [
+    "pages/home/home",
+    "pages/hall/hall",
+    "pages/mine/mine",
+    "pages/profile/profile",
+    "pages/login/login",
+    "pages/post/post",
+    "pages/detail/detail",
+    "pages/chat/chat",
+    "pages/address/address",
+    "pages/income/income",
+    "pages/news/news",
+    "pages/cases/cases",
+    "pages/edit/edit",
+    "pages/runner/runner",
+    "pages/credit/credit",
+    "pages/prefs/prefs",
+    "pages/article/article"
+  ],
+  "window": {
+    "backgroundColor": "#f5f7f5",
+    "navigationBarTitleText": "青禾校园跑腿",
+    "navigationBarBackgroundColor": "#f5f7f5",
+    "navigationBarTextStyle": "black",
+    "enablePullDownRefresh": true
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "tabBar": {
+    "color": "#6f7e7a",
+    "selectedColor": "#087955",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "white",
+    "list": [
+      {
+        "text": "首页",
+        "pagePath": "pages/home/home",
+        "iconPath": "icons/home.png",
+        "selectedIconPath": "icons/home-on.png"
+      },
+      {
+        "text": "订单大厅",
+        "pagePath": "pages/hall/hall",
+        "iconPath": "icons/hall.png",
+        "selectedIconPath": "icons/hall-on.png"
+      },
+      {
+        "text": "发布",
+        "pagePath": "pages/post/post",
+        "iconPath": "icons/plus.png",
+        "selectedIconPath": "icons/plus-on.png"
+      },
+      {
+        "text": "消息",
+        "pagePath": "pages/news/news",
+        "iconPath": "icons/bell.png",
+        "selectedIconPath": "icons/bell-on.png"
+      },
+      {
+        "text": "我的",
+        "pagePath": "pages/profile/profile",
+        "iconPath": "icons/profile.png",
+        "selectedIconPath": "icons/profile-on.png"
+      }
+    ]
+  },
+  "lazyCodeLoading": "requiredComponents",
+  "componentFramework": "glass-easel"
+}

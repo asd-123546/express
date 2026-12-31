@@ -1,0 +1,53 @@
+const {api,post,page,fmt,upload,tip}=require('../../utils/lib')
+Page(page('chat',{
+  data:{content:'',open:false,invalid:false,empty:'还没有消息，发一句问候吧'},
+  interval:5000,
+  init(p){this.path='/orders/'+p.id;this.round=p.round===undefined?null:Number(p.round)},
+  invalidate(){
+    this.seq++
+    this.setData({records:[],content:'',invalid:true,open:false,loading:false,hasMore:false})
+  },
+  async load(seq){
+    if(this.data.invalid)return
+    try{
+      if(!this.uid)this.uid=(await api('/users/me')).id
+      if(this.round===null)this.round=(await api(this.path)).round
+      await this.list(1,seq)
+    }catch(e){if([403,409].includes(e.status))return this.invalidate();throw e}
+  },
+  async list(pageNum,seq){
+    const r=await api(this.path+'/messages?round='+this.round+'&pageNum='+pageNum)
+    if(seq!==this.seq)return
+    const rows=r.records.reverse().map(x=>({...x,time:fmt(x.created),mine:x.sender===this.uid}))
+    const records=pageNum===1?rows:rows.filter(x=>!this.data.records.some(y=>y.id===x.id)).concat(this.data.records)
+    this.setData({records,pageNum,hasMore:records.length<r.total,open:r.open,error:''})
+  },
+  async tick(){
+    if(this.polling||!this.data.open||this.data.invalid||this.data.pageNum>1)return
+    this.polling=true
+    try{
+      const seq=this.seq
+      const r=await api(this.path+'/messages?round='+this.round+'&pageSize=1')
+      if(seq===this.seq&&!this.busy&&((r.records[0]||{}).id!==(this.data.records.slice(-1)[0]||{}).id||!r.open||this.data.error))await this.load(++this.seq)
+    }catch(e){
+      if([403,409].includes(e.status))this.invalidate()
+      else this.setData({error:e.message})
+    }finally{this.polling=false}
+  },
+  send(e){return this.run(async()=>{
+    const round=this.round,content=this.data.content
+    if(!this.data.open)return
+    const image=e.currentTarget.dataset.photo?await upload():null
+    if(!image&&e.currentTarget.dataset.photo)return
+    if(!content.trim()&&!image)return tip('请输入消息')
+    if(!this.data.open||this.data.invalid)return tip('沟通已结束，消息未发送')
+    try{
+      await post(this.path+'/messages',{round,content,image})
+      this.setData({content:''})
+      await this.refresh()
+    }catch(err){
+      if([403,409].includes(err.status))this.invalidate()
+      throw err
+    }
+  })}
+}))

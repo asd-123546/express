@@ -1,0 +1,23 @@
+<view class="wrap">
+<view class="error" wx:if="{{error}}" bindtap="refresh">{{error}} · 点击重试</view>
+<view class="between">
+<text class="muted">{{pageNum>1?'查看历史中，刷新回到最新':'仅限本轮沟通 · 自动刷新'}}</text>
+<text class="link" bindtap="refresh">刷新消息</text>
+</view>
+<button wx:if="{{hasMore}}" class="weak" bindtap="more" disabled="{{busy}}">更早消息</button>
+<view wx:if="{{!loading && !error && !records.length}}" class="empty">{{empty || '暂时没有记录'}}</view>
+<view class="gap" wx:for="{{records}}" wx:key="id">
+<view class="muted {{item.mine?'end':''}}">{{item.mine?'我':'对方'}}　{{item.time}}</view>
+<view class="bubble pre {{item.mine?'own':''}}">{{item.content}}<view class="link" wx:if="{{item.image}}" data-id="{{item.image}}" bindtap="image">查看图片 ›</view>
+</view>
+</view>
+<view class="card gap" wx:if="{{open}}">
+<input placeholder="输入消息" bindinput="input" value="{{content}}" data-key="content" maxlength="1000"/>
+<view class="row gap">
+<button class="mini light" data-photo="1" bindtap="send">发送图片</button>
+<button class="grow mini" bindtap="send">发送</button>
+</view>
+</view>
+<view wx:if="{{invalid}}" class="error">接单人已变更或沟通已关闭，未发送的内容已清除。请从订单详情重新进入。</view>
+<view class="hint" wx:if="{{!open && !invalid}}">订单已结束，沟通记录仅可查看。</view>
+</view>

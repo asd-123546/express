@@ -1,0 +1,159 @@
+{
+  "setting": {
+    "es6": true,
+    "postcss": true,
+    "minified": true,
+    "uglifyFileName": false,
+    "enhance": true,
+    "packNpmRelationList": [],
+    "babelSetting": {
+      "ignore": [],
+      "disablePlugins": [],
+      "outputPath": ""
+    },
+    "useCompilerPlugins": false,
+    "minifyWXML": true,
+    "urlCheck": false,
+    "minifyWXSS": true,
+    "ignoreDevUnusedFiles": true
+  },
+  "compileType": "miniprogram",
+  "simulatorPluginLibVersion": {},
+  "packOptions": {
+    "ignore": [
+      {
+        "type": "folder",
+        "value": ".git"
+      },
+      {
+        "type": "folder",
+        "value": ".qa"
+      },
+      {
+        "type": "folder",
+        "value": "admin"
+      },
+      {
+        "type": "folder",
+        "value": "backups"
+      },
+      {
+        "type": "folder",
+        "value": "data"
+      },
+      {
+        "type": "folder",
+        "value": "database"
+      },
+      {
+        "type": "file",
+        "value": ".env.mysql"
+      },
+      {
+        "type": "file",
+        "value": ".env.mysql.local"
+      },
+      {
+        "type": "file",
+        "value": ".env.mysql.example"
+      },
+      {
+        "type": "file",
+        "value": "mysql-demo.cmd"
+      },
+      {
+        "type": "folder",
+        "value": "docs"
+      },
+      {
+        "type": "folder",
+        "value": "mini"
+      },
+      {
+        "type": "folder",
+        "value": "preview"
+      },
+      {
+        "type": "folder",
+        "value": "scripts"
+      },
+      {
+        "type": "folder",
+        "value": "server"
+      },
+      {
+        "type": "folder",
+        "value": "tests"
+      },
+      {
+        "type": "folder",
+        "value": "node_modules"
+      },
+      {
+        "type": "file",
+        "value": ".env"
+      },
+      {
+        "type": "file",
+        "value": ".env.example"
+      },
+      {
+        "type": "file",
+        "value": ".gitignore"
+      },
+      {
+        "type": "file",
+        "value": "README.md"
+      },
+      {
+        "type": "file",
+        "value": "package.json"
+      },
+      {
+        "type": "file",
+        "value": "package-lock.json"
+      },
+      {
+        "type": "file",
+        "value": "demo.cmd"
+      },
+      {
+        "type": "file",
+        "value": "后端与数据库验收.cmd"
+      },
+      {
+        "type": "suffix",
+        "value": ".zip"
+      },
+      {
+        "type": "suffix",
+        "value": ".docx"
+      },
+      {
+        "type": "suffix",
+        "value": ".sqlite"
+      },
+      {
+        "type": "suffix",
+        "value": ".sqlite-shm"
+      },
+      {
+        "type": "suffix",
+        "value": ".sqlite-wal"
+      },
+      {
+        "type": "suffix",
+        "value": ".mjs"
+      },
+      {
+        "type": "suffix",
+        "value": ".ps1"
+      }
+    ],
+    "include": []
+  },
+  "appid": "touristappid",
+  "editorSetting": {},
+  "miniprogramRoot": "./",
+  "projectname": "express"
+}

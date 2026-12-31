@@ -1,0 +1,57 @@
+<view class="wrap">
+<view class="hint center" wx:if="{{loading && !records.length}}">正在加载…</view>
+<view class="error" wx:if="{{error}}" bindtap="refresh">{{error}} · 点击重试</view>
+<view class="segments">
+<view class="segment {{!rec?'active':''}}" data-key="rec" data-value="{{false}}" bindtap="filter">全部任务</view>
+<view class="segment {{rec?'active':''}}" data-key="rec" data-value="{{true}}" bindtap="filter">为你推荐</view>
+</view>
+<view class="row">
+<input class="search grow" data-key="keyword" value="{{keyword}}" placeholder="搜索任务标题" bindinput="input" bindconfirm="refresh"/>
+<button class="mini light" bindtap="refresh">搜索</button>
+</view>
+<view class="chips">
+<view wx:for="{{categories}}" wx:key="id" class="chip {{categoryId===item.id?'active':''}}" data-key="categoryId" data-value="{{item.id}}" bindtap="filter">{{item.name}}</view>
+</view>
+<view class="between" style="margin-bottom:20rpx">
+<text class="muted">共 {{total}} 条</text>
+<picker wx:if="{{!rec}}" range="{{sorts}}" value="{{sortIndex}}" data-key="sort" bindchange="filter"><text class="link">{{sorts[sortIndex]}} ▾</text></picker>
+<picker range="{{areas}}" data-key="area" bindchange="filter"><text class="link">{{area||'全部区域'}} ▾</text></picker>
+<text class="chip {{urgent?'active':''}}" data-key="urgent" data-value="{{!urgent}}" bindtap="filter">30 分钟内</text>
+
+</view>
+<view class="between gap" wx:if="{{rec}}"><text class="muted">{{fallback?'推荐暂不可用，按发布时间排序':'按匹配分排序 · 自主接单'}}</text><text class="link" data-page="prefs" bindtap="go">偏好设置 ›</text></view>
+<view wx:for="{{records}}" wx:key="id" class="ticket" data-page="detail?id={{item.id}}" bindtap="go">
+ <view class="between">
+<view class="row">
+<text class="tag {{item.scene}}">{{item.category}}</text>
+<text class="small {{item.urgent?'orange':'muted'}}">{{item.urgent?'即将截止':item.state}}</text>
+</view>
+<text class="{{item.reward===null?'muted':'price'}}">{{item.money}}</text>
+</view>
+ <view class="h2">{{item.title}}</view>
+ <view class="way">
+<view class="row">
+<view class="dot">
+</view>
+<text class="clip">{{item.origin}}</text>
+</view>
+<view class="row">
+<view class="dot to">
+</view>
+<text class="clip">{{item.dest}}</text>
+</view>
+</view>
+ <view class="between muted">
+<text>{{item.time}} 发布</text>
+<text>{{item.due}}{{item.expected?' 前送达':''}}</text>
+</view>
+ <view class="score" wx:if="{{item.why}}" data-id="{{item.id}}" catchtap="expand">{{item.score}} 分　{{item.why}}　{{expanded===item.id?'收起':'明细 ▾'}}</view>
+<view wx:if="{{expanded===item.id}}" class="hint"><view class="between" wx:for="{{item.breakdown}}" wx:key="name"><text>{{item.name}}</text><text>{{item.detail}}</text></view></view>
+ <view class="between divider">
+<text class="muted">{{item.no}}</text>
+<text class="accent small bold">查看详情　›</text>
+</view>
+</view>
+<button wx:if="{{hasMore}}" class="weak" bindtap="more" disabled="{{busy}}">加载更多</button>
+<view wx:if="{{!loading && !error && !records.length}}" class="empty">{{empty || '暂时没有记录'}}</view>
+</view>

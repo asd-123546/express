@@ -1,0 +1,19 @@
+<view class="wrap">
+<view class="error" wx:if="{{error}}" bindtap="refresh">{{error}} · 点击重试</view>
+<view class="hint center" wx:if="{{loading}}">正在加载…</view>
+<view class="card balance"><view class="title">{{title}}</view>
+<view class="gap">普通用户可直接发布，接单前需通过校园身份审核。</view></view>
+<view class="card" wx:if="{{person.id}}">
+<view>申请时间　{{when}}</view><view class="hint" wx:if="{{handled}}">审核时间　{{handled}}</view>
+<view class="divider" wx:if="{{person.reason}}">{{person.reason}}</view></view>
+<view class="card" wx:if="{{editable}}">
+<view class="label">姓名</view><input value="{{realName}}" data-key="realName" bindinput="input" placeholder="与校园证件一致" maxlength="30"/>
+<view class="label">学号</view><input value="{{student}}" data-key="student" bindinput="input" placeholder="填写学号" maxlength="32"/>
+<view class="label">院系</view><input value="{{college}}" data-key="college" bindinput="input" placeholder="填写所在院系" maxlength="60"/>
+<view class="label">联系电话</view><input type="number" value="{{phone}}" data-key="phone" bindinput="input" maxlength="11"/>
+<view class="hint">请遮挡无关信息。演示环境请使用虚构资料和示例图。</view>
+<button class="light gap" bindtap="attach" disabled="{{busy}}">{{imageId?'更换证明图片':'上传校园身份证明'}}</button>
+<view class="center link gap" wx:if="{{imageId}}" data-id="{{imageId}}" bindtap="image">预览已上传图片</view>
+<button class="gap" bindtap="submit" disabled="{{busy || loading}}">提交申请</button></view>
+<button wx:if="{{person.status==='APPROVED'}}" data-page="hall" bindtap="go">去大厅接单</button>
+</view>

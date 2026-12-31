@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>青禾校园跑腿平台数据库与接口设计</title>
+<style>
+*{box-sizing:border-box}html{scroll-padding-top:20px}body{margin:0;background:#f4f7f5;color:#203931;font:15px/1.8 "Microsoft YaHei",sans-serif}
+aside{position:fixed;width:266px;top:0;bottom:0;padding:24px 15px;background:#123b34;color:#fff;overflow:auto;scrollbar-width:thin}
+aside>a{display:block;color:#f3faf7;padding:5px 10px;font-size:14px;border-radius:6px}aside a:hover,aside a.current{background:#28554c;color:white}
+aside code{color:#afd6c8;font-size:11px}aside h4{color:#9fc8ba;margin:21px 10px 4px;font-size:12px}aside b{display:block;font-size:20px;margin:0 10px 16px}
+main{margin-left:266px;padding:32px clamp(16px,3vw,54px) 60px;max-width:1520px}
+h1,h2,h3,p{margin:0 0 12px}h1{font-size:30px;line-height:1.4}h2{font-size:22px}h3{font-size:16px;margin-top:20px}h2 code{font-weight:400;color:#52776c}
+small{font-size:13px;font-weight:bold;color:#19745a;letter-spacing:1px}a,summary{color:#087256;text-decoration:none;cursor:pointer}
+a:hover{text-decoration:underline}section{margin:0 0 25px;background:white;border:1px solid #dce8e2;padding:clamp(16px,2vw,34px);border-radius:14px}
+section:target{border-color:#3f986e}p{color:#4f685f}code,pre{font-family:Consolas,monospace;line-height:1.55}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}
+td,th{padding:10px 12px;border-bottom:1px solid #e0ebe6;vertical-align:top;white-space:nowrap}
+td:last-child{min-width:180px;white-space:normal;overflow-wrap:anywhere}th{background:#e9f3ed;color:#345e50}
+pre{overflow:auto;white-space:pre-wrap;background:#f0f5f3;padding:16px;border-radius:8px}ul{padding-left:20px}
+input{width:100%;padding:12px 14px;border:1px solid #b1cbbe;border-radius:8px;font:inherit;margin-bottom:14px}
+svg{width:100%;min-width:700px;display:block}svg text{font:15px "Microsoft YaHei",sans-serif;fill:#214e42;text-anchor:middle}
+svg .caption{font:13px Consolas,monospace;fill:#57766c}svg path{stroke:#7dafa0;stroke-width:1.7;fill:none}
+svg rect{fill:#f3f9f6;stroke:#aed2c3;rx:8}svg a:hover rect{stroke:#178361;stroke-width:2.5}svg .main rect{fill:#096b51}svg .main text{fill:#fff}
+.facts{display:flex;gap:16px 34px;flex-wrap:wrap;padding:15px 0 5px;color:#20684d;border-top:1px solid #dce8e2}
+.facts b{font-size:24px;margin-right:5px}#results{padding:0 0 14px;overflow-wrap:anywhere}#results a{margin-right:16px}
+@media(max-width:840px){aside{position:static;width:100%;padding:12px}aside b,aside h4,aside a:not(.base){display:none}aside a{display:inline-block}main{margin:0;padding:12px}h1{font-size:22px}}
+@media print{aside,input,#results{display:none}main{margin:0;padding:0}section{border:0;break-before:page}table{font-size:11px}td,th{white-space:normal;padding:6px}tr{break-inside:avoid}svg{min-width:0}}
+</style>
+<aside><b>青禾校园跑腿</b><a class="base" href="#overview">核心实体关系</a><a class="base" href="#dictionary">数据字典</a><a class="base" href="#api">后端接口目录</a><h4>身份与认证</h4><a href="#users">校园用户 <code>users</code></a><a href="#admins">管理员 <code>admins</code></a><a href="#sessions">登录会话 <code>sessions</code></a><a href="#addresses">常用地址 <code>addresses</code></a><a href="#applications">跑腿员申请 <code>applications</code></a><h4>订单与履约</h4><a href="#categories">订单分类 <code>categories</code></a><a href="#orders">跑腿订单 <code>orders</code></a><a href="#events">订单时间线 <code>events</code></a><a href="#attachments">履约凭证 <code>attachments</code></a><a href="#removed_proofs">凭证移除记录 <code>removed_proofs</code></a><a href="#alerts">超时提醒 <code>alerts</code></a><h4>沟通与通知</h4><a href="#messages">订单消息 <code>messages</code></a><a href="#notifications">站内通知 <code>notifications</code></a><a href="#message_rounds">消息通知轮次 <code>message_rounds</code></a><a href="#announcements">校园公告 <code>announcements</code></a><h4>评价与账务</h4><a href="#evaluations">服务评价 <code>evaluations</code></a><a href="#income">收入账单 <code>income</code></a><a href="#credits">信用流水 <code>credits</code></a><a href="#appeals">信用申诉 <code>appeals</code></a><h4>纠纷与管理</h4><a href="#complaints">订单投诉 <code>complaints</code></a><a href="#complaint_runners">投诉时的跑腿员 <code>complaint_runners</code></a><a href="#audit">管理审计 <code>audit</code></a><a href="#settings">系统参数 <code>settings</code></a><h4>推荐与文件</h4><a href="#preferences">推荐偏好 <code>preferences</code></a><a href="#impressions">列表曝光与接单归因 <code>impressions</code></a><a href="#images">图片元数据 <code>images</code></a><a href="#image_files">私有图片定位 <code>image_files</code></a></aside>
+<main>
+<section id="overview"><small>青禾校园跑腿平台　/　MySQL / InnoDB</small>
+<h1>MySQL 数据库与后端接口设计</h1>
+<p>小程序和管理台通过 HTTP 访问 Node.js 业务服务。服务端校验会话、角色和订单状态，再由 MySQL 8.0 事务保存业务记录。</p>
+<div class="facts"><span><b>27</b> 张表</span><span><b>218</b> 个字段</span><span><b>49</b> 条外键</span><span><b>94</b> 个接口</span></div>
+<h3>订单主流程的实体关系</h3>
+<div class="scroll"><svg viewBox="0 0 950 328" role="img" aria-label="用户、分类、订单、事件、凭证、消息、评价与收入的核心关系图">
+<path d="M185 84H276V132H372 M185 246H276V198H372 M560 165H648V32H758 M648 165V296H758 M648 98H758 M648 165H758 M648 230H758"/>
+<a href="#users"><rect x="5" y="52" width="180" height="64"/><text x="95" y="80">校园用户</text><text x="95" y="100" class="caption">users</text></a>
+<a href="#categories"><rect x="5" y="214" width="180" height="64"/><text x="95" y="242">订单分类</text><text x="95" y="262" class="caption">categories</text></a>
+<text x="230" y="70">1 对多</text><text x="230" y="233">1 对多</text>
+<a class="main" href="#orders"><rect x="372" y="110" width="188" height="110"/><text x="466" y="142">跑腿订单</text><text x="466" y="167" class="caption">orders</text><text x="466" y="195" class="caption">id · no · status</text></a>
+<a href="#events"><rect x="758" y="5" width="185" height="54"/><text x="850" y="28">进度事件</text><text class="caption" x="850" y="47">events</text></a>
+<a href="#attachments"><rect x="758" y="71" width="185" height="54"/><text x="850" y="94">履约凭证</text><text class="caption" x="850" y="113">attachments</text></a>
+<a href="#messages"><rect x="758" y="138" width="185" height="54"/><text x="850" y="161">订单消息</text><text class="caption" x="850" y="180">messages</text></a>
+<a href="#evaluations"><rect x="758" y="203" width="185" height="54"/><text x="850" y="226">服务评价</text><text class="caption" x="850" y="245">evaluations</text></a>
+<a href="#income"><rect x="758" y="269" width="185" height="54"/><text x="850" y="292">收入账单</text><text class="caption" x="850" y="311">income</text></a>
+<text x="702" y="24">1 至多条</text><text x="702" y="90">0 至多条</text><text x="702" y="157">0 至多条</text><text x="702" y="222">0 或 1 条</text><text x="702" y="288">0 或 1 条</text>
+</svg></div>
+<p>点击实体查看字段和外键。每单必须有一位发布者，可有一位当前接单人，两者不能相同。每次接单会增加轮次，防止新接单人访问原有聊天和凭证。图中为业务关系，数据库实际约束见下方各表。</p>
+</section>
+<section id="dictionary"><h2>数据字典</h2><p>字段类型、空值、默认值、索引和外键从实际建表 SQL 读取。字符上限由后端校验，MySQL 的字段长度和索引见各表建表语句。时间以毫秒存储，统计按东八区。金额单位为分，空值表示没有约定。未另行声明的外键更新和删除使用 NO ACTION。</p>
+<input id="find" type="search" placeholder="输入表名、字段名或中文含义，例如 订单、runnerId、信用"><div id="results"></div>
+<p>订单扩展字段对应需求第 8.7 节。快递保存公司和取件码，代买保存清单、数量、预算和替代规则，代送保存物品、数量和交接说明。地址和分类使用历史快照。</p></section>
+<section id="users"><small>身份与认证　需求 8.3 sys_user</small><h2>校园用户　<code>users</code></h2><div class="scroll"><table><thead><tr><th>字段</th><th>类型</th><th>约束</th><th>默认值</th><th>外键目标</th><th>业务含义与输入规则</th></tr></thead><tbody><tr><td><code>id</code></td><td>INT</td><td>主键</td><td><code>自增</code></td><td>—</td><td>记录编号</td></tr><tr><td><code>openid</code></td><td>VARCHAR(128)</td><td>非空</td><td><code>—</code></td><td>—</td><td>微信用户唯一标识或演示身份</td></tr><tr><td><code>nickname</code></td><td>VARCHAR(30)</td><td>非空</td><td><code>—</code></td><td>—</td><td>昵称，1 至 30 字符</td></tr><tr><td><code>phone</code></td><td>VARCHAR(11)</td><td>非空</td><td><code>''</code></td><td>—</td><td>手机号码，填写时为 11 位</td></tr><tr><td><code>avatar</code></td><td>INT</td><td>可空</td><td><code>—</code></td><td><a href="#images">images.id</a></td><td>头像图片编号</td></tr><tr><td><code>campus</code></td><td>VARCHAR(40)</td><td>可空</td><td><code>''</code></td><td>—</td><td>校区，最多 40 字符</td></tr><tr><td><code>area</code></td><td>VARCHAR(40)</td><td>可空</td><td><code>''</code></td><td>—</td><td>区域，最多 40 字符</td></tr><tr><td><code>enabled</code></td><td>TINYINT</td><td>非空</td><td><code>1</code></td><td>—</td><td>账号或分类是否启用</td></tr><tr><td><code>created</code></td><td>BIGINT</td><td>非空</td><td><code>—</code></td><td>—</td><td>创建时间</td></tr><tr><td><code>updated</code></td><td>BIGINT</td><td>非空</td><td><code>—</code></td><td>—</td><td>最后修改时间</td></tr></tbody></table></div><h3>索引与唯一约束</h3><ul><li><code>UNIQUE KEY `uq_users_openid` (`openid`)</code></li></ul><p>引用本表的字段　<a href="#addresses">addresses.userId</a>　<a href="#orders">orders.runnerId</a>　<a href="#orders">orders.publisherId</a>　<a href="#evaluations">evaluations.runnerId</a>　<a href="#evaluations">evaluations.publisherId</a>　<a href="#images">images.owner</a>　<a href="#attachments">attachments.sender</a>　<a href="#messages">messages.sender</a>　<a href="#complaints">complaints.userId</a>　<a href="#notifications">notifications.userId</a>　<a href="#income">income.runnerId</a>　<a href="#applications">applications.userId</a>　<a href="#credits">credits.userId</a>　<a href="#appeals">appeals.userId</a>　<a href="#alerts">alerts.runnerId</a>　<a href="#preferences">preferences.id</a>　<a href="#impressions">impressions.userId</a>　<a href="#complaint_runners">complaint_runners.runnerId</a></p><details><summary>建表语句及检查约束</summary><pre>CREATE TABLE IF NOT EXISTS `users` (
+  `id` INT NOT NULL AUTO_INCREMENT COMMENT '记录编号',
+  `openid` VARCHAR(128) NOT NULL COMMENT '微信用户唯一标识或演示身份',
+  `nickname` VARCHAR(30) NOT NULL COMMENT '昵称，1 至 30 字符',
+  `phone` VARCHAR(11) NOT NULL DEFAULT '' COMMENT '手机号码，填写时为 11 位',
+  `avatar` INT NULL COMMENT '头像图片编号',
+  `campus` VARCHAR(40) NULL DEFAULT '' COMMENT '校区，最多 40 字符',
+  `area` VARCHAR(40) NULL DEFAULT '' COMMENT '区域，最多 40 字符',
+  `enabled` TINYINT NOT NULL DEFAULT 1 COMMENT '账号或分类是否启用',
+  `created` BIGINT NOT NULL COMMENT '创建时间',
+  `updated` BIGINT NOT NULL COMMENT '最后修改时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_users_openid` (`openid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin COMMENT='校园用户';
+-- 图片表创建后添加
+ALTER TABLE users ADD CONSTRAINT fk_users_avatar FOREIGN KEY (avatar) REFERENCES images(id);</pre></details></section><section id="admins"><small>身份与认证　需求 8.4 sys_admin</small><h2>管理员　<code>admins</code></h2><div class="scroll"><table><thead><tr><th>字段</th><th>类型</th><th>约束</th><th>默认值</th><th>外键目标</th><th>业务含义与输入规则</th></tr></thead><tbody><tr><td><code>id</code></td><td>INT</td><td>主键</td><td><code>自增</code></td><td>—</td><td>记录编号</td></tr><tr><td><code>username</code></td><td>VARCHAR(50)</td><td>非空</td><td><code>—</code></td><td>—</td><td>登录名，最长 50 字符</td></tr><tr><td><code>passwordHash</code></td><td>VARCHAR(200)</td><td>非空</td><td><code>—</code></td><td>—</td><td>密码验证值，含盐，不保存明文</td></tr><tr><td><code>enabled</code></td><td>TINYINT</td><td>可空</td><td><code>1</code></td><td>—</td><td>账号或分类是否启用</td></tr><tr><td><code>created</code></td><td>BIGINT</td><td>非空</td><td><code>—</code></td><td>—</td><td>创建时间</td></tr></tbody></table></div><h3>索引与唯一约束</h3><ul><li><code>UNIQUE KEY `uq_admins_username` (`username`)</code></li></ul><p>引用本表的字段　<a href="#complaints">complaints.adminId</a>　<a href="#announcements">announcements.publisher</a>　<a href="#announcements">announcements.adminId</a>　<a href="#audit">audit.adminId</a>　<a href="#applications">applications.adminId</a>　<a href="#credits">credits.adminId</a>　<a href="#appeals">appeals.adminId</a></p><details><summary>建表语句及检查约束</summary><pre>CREATE TABLE IF NOT EXISTS `admins` (
+  `id` INT NOT NULL AUTO_INCREMENT COMMENT '记录编号',
+  `username` VARCHAR(50) NOT NULL COMMENT '登录名，最长 50 字符',
+  `passwordHash` VARCHAR(200) NOT NULL COMMENT '密码验证值，含盐，不保存明文',
+  `enabled` TINYINT NULL DEFAULT 1 COMMENT '账号或分类是否启用',
+  `created` BIGINT NOT NULL COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_admins_username` (`username`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin COMMENT='管理员';</pre></details></section><section id="sessions"><small>身份与认证　扩展表</small><h2>登录会话　<code>sessions</code></h2><div class="scroll"><table><thead><tr><th>字段</th><th>类型</th><th>约束</th><th>默认值</th><th>外键目标</th><th>业务含义与输入规则</th></tr></thead><tbody><tr><td><code>digest</code></td><td>VARCHAR(64)</td><td>主键</td><td><code>—</code></td><td>—</td><td>会话令牌摘要</td></tr><tr><td><code>role</code></td><td>VARCHAR(16)</td><td>非空</td><td><code>—</code></td><td>—</td><td>user 或 admin</td></tr><tr><td><code>account</code></td><td>INT</td><td>非空</td><td><code>—</code></td><td>—</td><td>用户或管理员编号，与 role 共同确定身份</td></tr><tr><td><code>expires</code></td><td>BIGINT</td><td>非空</td><td><code>—</code></td><td>—</td><td>登录失效时间</td></tr></tbody></table></div><details><summary>建表语句及检查约束</summary><pre>CREATE TABLE IF NOT EXISTS `sessions` (
+  `digest` VARCHAR(64) NOT NULL COMMENT '会话令牌摘要',
+  `role` VARCHAR(16) NOT NULL COMMENT 'user 或 admin',
+  `account` INT NOT NULL COMMENT '用户或管理员编号，与 role 共同确定身份',
+  `expires` BIGINT NOT NULL COMMENT '登录失效时间',
+  PRIMARY KEY (`digest`),
+  CHECK (role IN ('admin','user'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin COMMENT='登录会话';</pre></details></section><section id="addresses"><small>身份与认证　需求 8.11 user_address</small><h2>常用地址　<code>addresses</code></h2><div class="scroll"><table><thead><tr><th>字段</th><th>类型</th><th>约束</th><th>默认值</th><th>外键目标</th><th>业务含义与输入规则</th></tr></thead><tbody><tr><td><code>id</code></td><td>INT</td><td>主键</td><td><code>自增</code></td><td>—</td><td>记录编号</td></tr><tr><td><code>userId</code></td><td>INT</td><td>非空</td><td><code>—</code></td><td><a href="#users">users.id</a></td><td>用户编号</td></tr><tr><td><code>label</code></td><td>VARCHAR(20)</td><td>非空</td><td><code>—</code></td><td>—</td><td>地址标签，最多 20 字符</td></tr><tr><td><code>contact</code></td><td>VARCHAR(30)</td><td>非空</td><td><code>—</code></td><td>—</td><td>联系人，最多 30 字符</td></tr><tr><td><code>phone</code></td><td>VARCHAR(11)</td><td>非空</td><td><code>—</code></td><td>—</td><td>手机号码，填写时为 11 位</td></tr><tr><td><code>campus</code></td><td>VARCHAR(40)</td><td>非空</td><td><code>—</code></td><td>—</td><td>校区，最多 40 字符</td></tr><tr><td><code>area</code></td><td>VARCHAR(40)</td><td>非空</td><td><code>—</code></td><td>—</td><td>区域，最多 40 字符</td></tr><tr><td><code>building</code></td><td>VARCHAR(80)</td><td>非空</td><td><code>—</code></td><td>—</td><td>楼栋，最多 80 字符</td></tr><tr><td><code>room</code></td><td>VARCHAR(30)</td><td>非空</td><td><code>—</code></td><td>—</td><td>房间，最多 30 字符</td></tr><tr><td><code>detail</code></td><td>VARCHAR(150)</td><td>非空</td><td><code>—</code></td><td>—</td><td>详细地址，最多 150 字符</td></tr><tr><td><code>isDefault</code></td><td>TINYINT</td><td>非空</td><td><code>0</code></td><td>—</td><td>是否为默认地址</td></tr><tr><td><code>updated</code></td><td>BIGINT</td><td>非空</td><td><code>—</code></td><td>—</td><td>最后修改时间</td></tr></tbody></table></div><h3>索引与唯一约束</h3><ul><li><code>UNIQUE KEY `one_default` ((CASE WHEN isDefault=1 THEN userId ELSE NULL END))</code></li></ul><details><summary>建表语句及检查约束</summary><pre>CREATE TABLE IF NOT EXISTS `addresses` (
+  `id` INT NOT NULL AUTO_INCREMENT COMMENT '记录编号',
+  `userId` INT NOT NULL COMMENT '用户编号',
+  `label` VARCHAR(20) NOT NULL COMMENT '地址标签，最多 20 字符',
+  `contact` VARCHAR(30) NOT NULL COMMENT '联系人，最多 30 字符',
+  `phone` VARCHAR(11) NOT NULL COMMENT '手机号码，填写时为 11 位',
+  `campus` VARCHAR(40) NOT NULL COMMENT '校区，最多 40 字符',
+  `area` VARCHAR(40) NOT NULL COMMENT '区域，最多 40 字符',
+  `building` VARCHAR(80) NOT NULL COMMENT '楼栋，最多 80 字符',
+  `room` VARCHAR(30) NOT NULL COMMENT '房间，最多 30 字符',
+  `detail` VARCHAR(150) NOT NULL COMMENT '详细地址，最多 150 字符',
+  `isDefault` TINYINT NOT NULL DEFAULT 0 COMMENT '是否为默认地址',
+  `updated` BIGINT NOT NULL COMMENT '最后修改时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `one_default` ((CASE WHEN isDefault=1 THEN userId ELSE NULL END)),
+  CONSTRAINT `fk_addresses_userId` FOREIGN KEY (`userId`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin COMMENT='常用地址';</pre></details></section><section id="applications"><small>身份与认证　扩展表</small><h2>跑腿员申请　<code>applications</code></h2><div class="scroll"><table><thead><tr><th>字段</th><th>类型</th><th>约束</th><th>默认值</th><th>外键目标</th><th>业务含义与输入规则</th></tr></thead><tbody><tr><td><code>id</code></td><td>INT</td><td>主键</td><td><code>自增</code></td><td>—</td><td>记录编号</td></tr><tr><td><code>userId</code></td><td>INT</td><td>非空</td><td><code>—</code></td><td><a href="#users">users.id</a></td><td>用户编号</td></tr><tr><td><code>realName</code></td><td>VARCHAR(30)</td><td>可空</td><td><code>—</code></td><td>—</td><td>认证姓名，最多 30 字符</td></tr><tr><td><code>student</code></td><td>VARCHAR(32)</td><td>可空</td><td><code>—</code></td><td>—</td><td>学号，3 至 32 位字母、数字或连字符</td></tr><tr><td><code>college</code></td><td>VARCHAR(60)</td><td>可空</td><td><code>—</code></td><td>—</td><td>院系，最多 60 字符</td></tr><tr><td><code>phone</code></td><td>VARCHAR(11)</td><td>可空</td><td><code>—</code></td><td>—</td><td>手机号码，填写时为 11 位</td></tr><tr><td><code>image</code></td><td>INT</td><td>可空</td><td><code>—</code></td><td><a href="#images">images.id</a></td><td>关联图片编号</td></tr><tr><td><code>status</code></td><td>VARCHAR(20)</td><td>非空</td><td><code>—</code></td><td>—</td><td>PENDING、APPROVED、REJECTED</td></tr><tr><td><code>created</code></td><td>BIGINT</td><td>非空</td><td><code>—</code></td><td>—</td><td>创建时间</td></tr><tr><td><code>handled</code></td><td>BIGINT</td><td>可空</td><td><code>—</code></td><td>—</td><td>处理时间</td></tr><tr><td><code>reason</code></td><td>VARCHAR(500)</td><td>可空</td><td><code>—</code></td><td>—</td><td>审核意见，最多 300 字符</td></tr><tr><td><code>adminId</code></td><td>INT</td><td>可空</td><td><code>—</code></td><td><a href="#admins">admins.id</a></td><td>操作管理员编号</td></tr></tbody></table></div><h3>索引与唯一约束</h3><ul><li><code>KEY `case_history` (`userId`, `id` DESC)</code></li><li><code>UNIQUE KEY `approved_student` ((CASE WHEN status='APPROVED' THEN student ELSE NULL END))</code></li><li><code>UNIQUE KEY `active_application` ((CASE WHEN status IN ('PENDING','APPROVED') THEN userId ELSE NULL END))</code></li><li><code>UNIQUE KEY `uq_applications_image` (`image`)</code></li></ul><details><summary>建表语句及检查约束</summary><pre>CREATE TABLE IF NOT EXISTS `applications` (
+  `id` INT NOT NULL AUTO_INCREMENT COMMENT '记录编号',
+  `userId` INT NOT NULL COMMENT '用户编号',
+  `realName` VARCHAR(30) NULL COMMENT '认证姓名，最多 30 字符',
+  `student` VARCHAR(32) NULL COMMENT '学号，3 至 32 位字母、数字或连字符',
+  `college` VARCHAR(60) NULL COMMENT '院系，最多 60 字符',
+  `phone` VARCHAR(11) NULL COMMENT '手机号码，填写时为 11 位',
+  `image` INT NULL COMMENT '关联图片编号',
+  `status` VARCHAR(20) NOT NULL COMMENT 'PENDING、APPROVED、REJECTED',
+  `created` BIGINT NOT NULL COMMENT '创建时间',
+  `handled` BIGINT NULL COMMENT '处理时间',
+  `reason` VARCHAR(500) NULL COMMENT '审核意见，最多 300 字符',
+  `adminId` INT NULL COMMENT '操作管理员编号',
+  PRIMARY KEY (`id`),
+  KEY `case_history` (`userId`, `id` DESC),
+  UNIQUE KEY `approved_student` ((CASE WHEN status='APPROVED' THEN student ELSE NULL END)),
+  UNIQUE KEY `active_application` ((CASE WHEN status IN ('PENDING','APPROVED') THEN userId ELSE NULL END)),
+  UNIQUE KEY `uq_applications_image` (`image`),
+  CONSTRAINT `fk_applications_adminId` FOREIGN KEY (`adminId`) REFERENCES `admins` (`id`),
+  CONSTRAINT `fk_applications_image` FOREIGN KEY (`image`) REFERENCES `images` (`id`),
+  CONSTRAINT `fk_applications_userId` FOREIGN KEY (`userId`) REFERENCES `users` (`id`),
+  CHECK (status IN ('PENDING','APPROVED','REJECTED'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin COMMENT='跑腿员申请';</pre></details></section><section id="categories"><small>订单与履约　需求 8.5 order_category</small><h2>订单分类　<code>categories</code></h2><div class="scroll"><table><thead><tr><th>字段</th><th>类型</th><th>约束</th><th>默认值</th><th>外键目标</th><th>业务含义与输入规则</th></tr></thead><tbody><tr><td><code>id</code></td><td>INT</td><td>主键</td><td><code>自增</code></td><td>—</td><td>记录编号</td></tr><tr><td><code>code</code></td><td>VARCHAR(30)</td><td>非空</td><td><code>—</code></td><td>—</td><td>分类编码，最多 30 字符</td></tr><tr><td><code>name</code></td><td>VARCHAR(20)</td><td>非空</td><td><code>—</code></td><td>—</td><td>分类名称，最多 20 字符</td></tr><tr><td><code>scene</code></td><td>VARCHAR(20)</td><td>非空</td><td><code>—</code></td><td>—</td><td>业务类型，EXPRESS、PURCHASE 或 DELIVERY</td></tr><tr><td><code>description</code></td><td>VARCHAR(200)</td><td>可空</td><td><code>''</code></td><td>—</td><td>分类说明，最多 200 字符</td></tr><tr><td><code>sort</code></td><td>INT</td><td>可空</td><td><code>0</code></td><td>—</td><td>排序值，0 至 9999</td></tr><tr><td><code>enabled</code></td><td>TINYINT</td><td>可空</td><td><code>1</code></td><td>—</td><td>账号或分类是否启用</td></tr><tr><td><code>created</code></td><td>BIGINT</td><td>非空</td><td><code>—</code></td><td>—</td><td>创建时间</td></tr><tr><td><code>updated</code></td><td>BIGINT</td><td>非空</td><td><code>—</code></td><td>—</td><td>最后修改时间</td></tr></tbody></table></div><h3>索引与唯一约束</h3><ul><li><code>UNIQUE KEY `uq_categories_code` (`code`)</code></li></ul><p>引用本表的字段　<a href="#orders">orders.categoryId</a>　<a href="#preferences">preferences.categoryId</a></p><details><summary>建表语句及检查约束</summary><pre>CREATE TABLE IF NOT EXISTS `categories` (
+  `id` INT NOT NULL AUTO_INCREMENT COMMENT '记录编号',
+  `code` VARCHAR(30) NOT NULL COMMENT '分类编码，最多 30 字符',
+  `name` VARCHAR(20) NOT NULL COMMENT '分类名称，最多 20 字符',
+  `scene` VARCHAR(20) NOT NULL COMMENT '业务类型，EXPRESS、PURCHASE 或 DELIVERY',
+  `description` VARCHAR(200) NULL DEFAULT '' COMMENT '分类说明，最多 200 字符',
+  `sort` INT NULL DEFAULT 0 COMMENT '排序值，0 至 9999',
+  `enabled` TINYINT NULL DEFAULT 1 COMMENT '账号或分类是否启用',
+  `created` BIGINT NOT NULL COMMENT '创建时间',
+  `updated` BIGINT NOT NULL COMMENT '最后修改时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_categories_code` (`code`),
+  CHECK (scene IN ('EXPRESS','PURCHASE','DELIVERY'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin COMMENT='订单分类';</pre></details></section><section id="orders"><small>订单与履约　需求 8.6 run_order</small><h2>跑腿订单　<code>orders</code></h2><div class="scroll"><table><thead><tr><th>字段</th><th>类型</th><th>约束</th><th>默认值</th><th>外键目标</th><th>业务含义与输入规则</th></tr></thead><tbody><tr><td><code>id</code></td><td>INT</td><td>主键</td><td><code>自增</code></td><td>—</td><td>记录编号</td></tr><tr><td><code>no</code></td><td>VARCHAR(48)</td><td>非空</td><td><code>—</code></td><td>—</td><td>用户可见的唯一订单编号</td></tr><tr><td><code>publisherId</code></td><td>INT</td><td>非空</td><td><code>—</code></td><td><a href="#users">users.id</a></td><td>发布者编号</td></tr><tr><td><code>runnerId</code></td><td>INT</td><td>可空</td><td><code>—</code></td><td><a href="#users">users.id</a></td><td>跑腿员编号</td></tr><tr><td><code>categoryId</code></td><td>INT</td><td>非空</td><td><code>—</code></td><td><a href="#categories">categories.id</a></td><td>分类编号</td></tr><tr><td><code>category</code></td><td>VARCHAR(30)</td><td>非空</td><td><code>—</code></td><td>—</td><td>分类名称快照</td></tr><tr><td><code>scene</code></td><td>VARCHAR(20)</td><td>非空</td><td><code>—</code></td><td>—</td><td>业务类型，EXPRESS、PURCHASE 或 DELIVERY</td></tr><tr><td><code>title</code></td><td>VARCHAR(40)</td><td>非空</td><td><code>—</code></td><td>—</td><td>任务标题，2 至 40 字符</td></tr><tr><td><code>description</code></td><td>VARCHAR(500)</td><td>非空</td><td><code>—</code></td><td>—</td><td>任务说明，最多 500 字符</td></tr><tr><td><code>pickup</code></td><td>VARCHAR(300)</td><td>非空</td><td><code>—</code></td><td>—</td><td>取件地点快照，手填上限 200 字符</td></tr><tr><td><code>destination</code></td><td>VARCHAR(300)</td><td>非空</td><td><code>—</code></td><td>—</td><td>送达地点快照，手填上限 200 字符</td></tr><tr><td><code>pickupBrief</code></td><td>VARCHAR(100)</td><td>非空</td><td><code>—</code></td><td>—</td><td>公开取件地点摘要</td></tr><tr><td><code>destinationBrief</code></td><td>VARCHAR(100)</td><td>非空</td><td><code>—</code></td><td>—</td><td>公开送达地点摘要</td></tr><tr><td><code>campus</code></td><td>VARCHAR(40)</td><td>非空</td><td><code>—</code></td><td>—</td><td>取件校区，最多 40 字符</td></tr><tr><td><code>area</code></td><td>VARCHAR(40)</td><td>非空</td><td><code>—</code></td><td>—</td><td>取件区域，最多 40 字符</td></tr><tr><td><code>destCampus</code></td><td>VARCHAR(40)</td><td>非空</td><td><code>—</code></td><td>—</td><td>送达校区，最多 40 字符</td></tr><tr><td><code>destArea</code></td><td>VARCHAR(40)</td><td>非空</td><td><code>—</code></td><td>—</td><td>送达区域，最多 40 字符</td></tr><tr><td><code>contact</code></td><td>VARCHAR(30)</td><td>非空</td><td><code>—</code></td><td>—</td><td>联系人，最多 30 字符</td></tr><tr><td><code>phone</code></td><td>VARCHAR(11)</td><td>非空</td><td><code>—</code></td><td>—</td><td>手机号码，填写时为 11 位</td></tr><tr><td><code>expected</code></td><td>BIGINT</td><td>可空</td><td><code>—</code></td><td>—</td><td>期望送达时间，空值为不限时</td></tr><tr><td><code>reward</code></td><td>INT</td><td>可空</td><td><code>—</code></td><td>—</td><td>约定报酬，未约定为空</td></tr><tr><td><code>extra</code></td><td>JSON</td><td>非空</td><td><code>—</code></td><td>—</td><td>按快递、代买、代送三种场景校验的 JSON</td></tr><tr><td><code>status</code></td><td>VARCHAR(20)</td><td>非空</td><td><code>—</code></td><td>—</td><td>PENDING、ACCEPTED、IN_PROGRESS、WAIT_CONFIRM、COMPLETED、CANCELLED、EXPIRED</td></tr><tr><td><code>round</code></td><td>INT</td><td>非空</td><td><code>0</code></td><td>—</td><td>接单轮次，从 0 开始，每次成功接单递增</td></tr><tr><td><code>requestId</code></td><td>VARCHAR(100)</td><td>非空</td><td><code>—</code></td><td>—</td><td>发布幂等编号，6 至 100 字符</td></tr><tr><td><code>created</code></td><td>BIGINT</td><td>非空</td><td><code>—</code></td><td>—</td><td>创建时间</td></tr><tr><td><code>updated</code></td><td>BIGINT</td><td>非空</td><td><code>—</code></td><td>—</td><td>最后修改时间</td></tr><tr><td><code>completed</code></td><td>BIGINT</td><td>可空</td><td><code>—</code></td><td>—</td><td>完成时间</td></tr><tr><td><code>cancelReason</code></td><td>VARCHAR(500)</td><td>可空</td><td><code>—</code></td><td>—</td><td>取消、关闭或撤销的原因</td></tr></tbody></table></div><h3>索引与唯一约束</h3><ul><li><code>KEY `runner_history` (`runnerId`, `status`, `categoryId`)</code></li><li><code>KEY `deadlines` (`status`, `expected`)</code></li><li><code>KEY `runner` (`runnerId`, `status`, `created` DESC)</code></li><li><code>KEY `publisher` (`publisherId`, `created` DESC)</code></li><li><code>KEY `kind` (`categoryId`, `status`, `created` DESC)</code></li><li><code>KEY `hall` (`status`, `created` DESC)</code></li><li><code>UNIQUE KEY `uq_orders_publisherId_requestId` (`publisherId`, `requestId`)</code></li><li><code>UNIQUE KEY `uq_orders_no` (`no`)</code></li></ul><p>引用本表的字段　<a href="#events">events.orderId</a>　<a href="#evaluations">evaluations.orderId</a>　<a href="#attachments">attachments.orderId</a>　<a href="#messages">messages.orderId</a>　<a href="#complaints">complaints.orderId</a>　<a href="#notifications">notifications.orderId</a>　<a href="#income">income.orderId</a>　<a href="#credits">credits.orderId</a>　<a href="#alerts">alerts.orderId</a>　<a href="#impressions">impressions.orderId</a></p><details><summary>建表语句及检查约束</summary><pre>CREATE TABLE IF NOT EXISTS `orders` (
+  `id` INT NOT NULL AUTO_INCREMENT COMMENT '记录编号',
+  `no` VARCHAR(48) NOT NULL COMMENT '用户可见的唯一订单编号',
+  `publisherId` INT NOT NULL COMMENT '发布者编号',
+  `runnerId` INT NULL COMMENT '跑腿员编号',
+  `categoryId` INT NOT NULL COMMENT '分类编号',
+  `category` VARCHAR(30) NOT NULL COMMENT '分类名称快照',
+  `scene` VARCHAR(20) NOT NULL COMMENT '业务类型，EXPRESS、PURCHASE 或 DELIVERY',
+  `title` VARCHAR(40) NOT NULL COMMENT '任务标题，2 至 40 字符',
+  `description` VARCHAR(500) NOT NULL COMMENT '任务说明，最多 500 字符',
+  `pickup` VARCHAR(300) NOT NULL COMMENT '取件地点快照，手填上限 200 字符',
+  `destination` VARCHAR(300) NOT NULL COMMENT '送达地点快照，手填上限 200 字符',
+  `pickupBrief` VARCHAR(100) NOT NULL COMMENT '公开取件地点摘要',
+  `destinationBrief` VARCHAR(100) NOT NULL COMMENT '公开送达地点摘要',
+  `campus` VARCHAR(40) NOT NULL COMMENT '取件校区，最多 40 字符',
+  `area` VARCHAR(40) NOT NULL COMMENT '取件区域，最多 40 字符',
+  `destCampus` VARCHAR(40) NOT NULL COMMENT '送达校区，最多 40 字符',
+  `destArea` VARCHAR(40) NOT NULL COMMENT '送达区域，最多 40 字符',
+  `contact` VARCHAR(30) NOT NULL COMMENT '联系人，最多 30 字符',
+  `phone` VARCHAR(11) NOT NULL COMMENT '手机号码，填写时为 11 位',
+  `expected` BIGINT NULL COMMENT '期望送达时间，空值为不限时',
+  `reward` INT NULL COMMENT '约定报酬，未约定为空',
+  `extra` JSON NOT NULL COMMENT '按快递、代买、代送三种场景校验的 JSON',
+  `status` VARCHAR(20) NOT NULL COMMENT 'PENDING、ACCEPTED、IN_PROGRESS、WAIT_CONFIRM、COMPLETED、CANCELLED、EXPIRED',
+  `round` INT NOT NULL DEFAULT 0 COMMENT '接单轮次，从 0 开始，每次成功接单递增',
+  `requestId` VARCHAR(100) NOT NULL COMMENT '发布幂等编号，6 至 100 字符',
+  `created` BIGINT NOT NULL COMMENT '创建时间',
+  `updated` BIGINT NOT NULL COMMENT '最后修改时间',
+  `completed` BIGINT NULL COMMENT '完成时间',
+  `cancelReason` VARCHAR(500) NULL COMMENT '取消、关闭或撤销的原因',
+  PRIMARY KEY (`id`),
+  KEY `runner_history` (`runnerId`, `status`, `categoryId`),
+  KEY `deadlines` (`status`, `expected`),
+  KEY `runner` (`runnerId`, `status`, `created` DESC),
+  KEY `publisher` (`publisherId`, `created` DESC),
+  KEY `kind` (`categoryId`, `status`, `created` DESC),
+  KEY `hall` (`status`, `created` DESC),
+  UNIQUE KEY `uq_orders_publisherId_requestId` (`publisherId`, `requestId`),
+  UNIQUE KEY `uq_orders_no` (`no`),
+  CONSTRAINT `fk_orders_categoryId` FOREIGN KEY (`categoryId`) REFERENCES `categories` (`id`),
+  CONSTRAINT `fk_orders_runnerId` FOREIGN KEY (`runnerId`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_orders_publisherId` FOREIGN KEY (`publisherId`) REFERENCES `users` (`id`),
+  CHECK (reward IS NULL OR reward &gt;= 0),
+  CHECK (runnerId IS NULL OR publisherId &lt;&gt; runnerId),
+  CHECK (status IN ('PENDING','ACCEPTED','IN_PROGRESS','WAIT_CONFIRM','COMPLETED','CANCELLED','EXPIRED')),
+  CHECK (scene IN ('EXPRESS','PURCHASE','DELIVERY')),
+  CHECK (status NOT IN ('ACCEPTED','IN_PROGRESS','WAIT_CONFIRM','COMPLETED') OR runnerId IS NOT NULL)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin COMMENT='跑腿订单';</pre></details></section><section id="events"><small>订单与履约　需求 8.8 order_status_log</small><h2>订单时间线　<code>events</code></h2><div class="scroll"><table><thead><tr><th>字段</th><th>类型</th><th>约束</th><th>默认值</th><th>外键目标</th><th>业务含义与输入规则</th></tr></thead><tbody><tr><td><code>id</code></td><td>INT</td><td>主键</td><td><code>自增</code></td><td>—</td><td>记录编号</td></tr><tr><td><code>orderId</code></td><td>INT</td><td>非空</td><td><code>—</code></td><td><a href="#orders">orders.id</a></td><td>订单编号，关联内部主键</td></tr><tr><td><code>actor</code></td><td>INT</td><td>非空</td><td><code>—</code></td><td>—</td><td>操作人编号，结合 role 解析，系统事件为 0</td></tr><tr><td><code>role</code></td><td>VARCHAR(16)</td><td>非空</td><td><code>—</code></td><td>—</td><td>USER、RUNNER、ADMIN 或 SYSTEM</td></tr><tr><td><code>previous</code></td><td>VARCHAR(20)</td><td>可空</td><td><code>—</code></td><td>—</td><td>变更前状态，首次发布为空</td></tr><tr><td><code>status</code></td><td>VARCHAR(20)</td><td>非空</td><td><code>—</code></td><td>—</td><td>事件记录的订单状态</td></tr><tr><td><code>title</code></td><td>VARCHAR(150)</td><td>非空</td><td><code>—</code></td><td>—</td><td>标题</td></tr><tr><td><code>remark</code></td><td>VARCHAR(500)</td><td>可空</td><td><code>—</code></td><td>—</td><td>事件说明</td></tr><tr><td><code>created</code></td><td>BIGINT</td><td>非空</td><td><code>—</code></td><td>—</td><td>创建时间</td></tr></tbody></table></div><h3>索引与唯一约束</h3><ul><li><code>KEY `last_transition` (`orderId`, `id` DESC)</code></li><li><code>KEY `timeline` (`orderId`, `id`)</code></li></ul><details><summary>建表语句及检查约束</summary><pre>CREATE TABLE IF NOT EXISTS `events` (
+  `id` INT NOT NULL AUTO_INCREMENT COMMENT '记录编号',
+  `orderId` INT NOT NULL COMMENT '订单编号，关联内部主键',
+  `actor` INT NOT NULL COMMENT '操作人编号，结合 role 解析，系统事件为 0',
+  `role` VARCHAR(16) NOT NULL COMMENT 'USER、RUNNER、ADMIN 或 SYSTEM',
+  `previous` VARCHAR(20) NULL COMMENT '变更前状态，首次发布为空',
+  `status` VARCHAR(20) NOT NULL COMMENT '事件记录的订单状态',
+  `title` VARCHAR(150) NOT NULL COMMENT '标题',
+  `remark` VARCHAR(500) NULL COMMENT '事件说明',
+  `created` BIGINT NOT NULL COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  KEY `last_transition` (`orderId`, `id` DESC),
+  KEY `timeline` (`orderId`, `id`),
+  CONSTRAINT `fk_events_orderId` FOREIGN KEY (`orderId`) REFERENCES `orders` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin COMMENT='订单时间线';</pre></details></section><section id="attachments"><small>订单与履约　需求 8.12 order_attachment</small><h2>履约凭证　<code>attachments</code></h2><div class="scroll"><table><thead><tr><th>字段</th><th>类型</th><th>约束</th><th>默认值</th><th>外键目标</th><th>业务含义与输入规则</th></tr></thead><tbody><tr><td><code>id</code></td><td>INT</td><td>主键</td><td><code>自增</code></td><td>—</td><td>记录编号</td></tr><tr><td><code>orderId</code></td><td>INT</td><td>非空</td><td><code>—</code></td><td><a href="#orders">orders.id</a></td><td>订单编号，关联内部主键</td></tr><tr><td><code>round</code></td><td>INT</td><td>非空</td><td><code>—</code></td><td>—</td><td>接单轮次，从 0 开始，每次成功接单递增</td></tr><tr><td><code>sender</code></td><td>INT</td><td>非空</td><td><code>—</code></td><td><a href="#users">users.id</a></td><td>发送用户编号</td></tr><tr><td><code>type</code></td><td>VARCHAR(24)</td><td>非空</td><td><code>—</code></td><td>—</td><td>PICKUP、DELIVERY、OTHER</td></tr><tr><td><code>image</code></td><td>INT</td><td>非空</td><td><code>—</code></td><td><a href="#images">images.id</a></td><td>关联图片编号</td></tr><tr><td><code>remark</code></td><td>VARCHAR(500)</td><td>可空</td><td><code>—</code></td><td>—</td><td>凭证备注，最多 300 字符</td></tr><tr><td><code>created</code></td><td>BIGINT</td><td>非空</td><td><code>—</code></td><td>—</td><td>创建时间</td></tr></tbody></table></div><h3>索引与唯一约束</h3><ul><li><code>KEY `proof` (`orderId`, `round`)</code></li><li><code>UNIQUE KEY `uq_attachments_image` (`image`)</code></li></ul><p>引用本表的字段　<a href="#removed_proofs">removed_proofs.id</a></p><details><summary>建表语句及检查约束</summary><pre>CREATE TABLE IF NOT EXISTS `attachments` (
+  `id` INT NOT NULL AUTO_INCREMENT COMMENT '记录编号',
+  `orderId` INT NOT NULL COMMENT '订单编号，关联内部主键',
+  `round` INT NOT NULL COMMENT '接单轮次，从 0 开始，每次成功接单递增',
+  `sender` INT NOT NULL COMMENT '发送用户编号',
+  `type` VARCHAR(24) NOT NULL COMMENT 'PICKUP、DELIVERY、OTHER',
+  `image` INT NOT NULL COMMENT '关联图片编号',
+  `remark` VARCHAR(500) NULL COMMENT '凭证备注，最多 300 字符',
+  `created` BIGINT NOT NULL COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  KEY `proof` (`orderId`, `round`),
+  UNIQUE KEY `uq_attachments_image` (`image`),
+  CONSTRAINT `fk_attachments_image` FOREIGN KEY (`image`) REFERENCES `images` (`id`),
+  CONSTRAINT `fk_attachments_sender` FOREIGN KEY (`sender`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_attachments_orderId` FOREIGN KEY (`orderId`) REFERENCES `orders` (`id`),
+  CHECK (type IN ('PICKUP','DELIVERY','OTHER'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin COMMENT='履约凭证';</pre></details></section><section id="removed_proofs"><small>订单与履约　扩展表</small><h2>凭证移除记录　<code>removed_proofs</code></h2><div class="scroll"><table><thead><tr><th>字段</th><th>类型</th><th>约束</th><th>默认值</th><th>外键目标</th><th>业务含义与输入规则</th></tr></thead><tbody><tr><td><code>id</code></td><td>INT</td><td>主键</td><td><code>—</code></td><td><a href="#attachments">attachments.id</a></td><td>已移除的凭证编号</td></tr><tr><td><code>created</code></td><td>BIGINT</td><td>可空</td><td><code>—</code></td><td>—</td><td>移除时间</td></tr></tbody></table></div><details><summary>建表语句及检查约束</summary><pre>CREATE TABLE IF NOT EXISTS `removed_proofs` (
+  `id` INT NOT NULL COMMENT '已移除的凭证编号',
+  `created` BIGINT NULL COMMENT '移除时间',
+  PRIMARY KEY (`id`),
+  CONSTRAINT `fk_removed_proofs_id` FOREIGN KEY (`id`) REFERENCES `attachments` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin COMMENT='凭证移除记录';</pre></details></section><section id="alerts"><small>订单与履约　扩展表</small><h2>超时提醒　<code>alerts</code></h2><div class="scroll"><table><thead><tr><th>字段</th><th>类型</th><th>约束</th><th>默认值</th><th>外键目标</th><th>业务含义与输入规则</th></tr></thead><tbody><tr><td><code>id</code></td><td>INT</td><td>主键</td><td><code>自增</code></td><td>—</td><td>记录编号</td></tr><tr><td><code>orderId</code></td><td>INT</td><td>可空</td><td><code>—</code></td><td><a href="#orders">orders.id</a></td><td>订单编号，关联内部主键</td></tr><tr><td><code>round</code></td><td>INT</td><td>可空</td><td><code>—</code></td><td>—</td><td>接单轮次，从 0 开始，每次成功接单递增</td></tr><tr><td><code>runnerId</code></td><td>INT</td><td>可空</td><td><code>—</code></td><td><a href="#users">users.id</a></td><td>跑腿员编号</td></tr><tr><td><code>stage</code></td><td>VARCHAR(20)</td><td>可空</td><td><code>—</code></td><td>—</td><td>触发提醒时的订单状态</td></tr><tr><td><code>created</code></td><td>BIGINT</td><td>可空</td><td><code>—</code></td><td>—</td><td>首次提醒时间</td></tr></tbody></table></div><h3>索引与唯一约束</h3><ul><li><code>UNIQUE KEY `uq_alerts_orderId_round_stage` (`orderId`, `round`, `stage`)</code></li></ul><details><summary>建表语句及检查约束</summary><pre>CREATE TABLE IF NOT EXISTS `alerts` (
+  `id` INT NOT NULL AUTO_INCREMENT COMMENT '记录编号',
+  `orderId` INT NULL COMMENT '订单编号，关联内部主键',
+  `round` INT NULL COMMENT '接单轮次，从 0 开始，每次成功接单递增',
+  `runnerId` INT NULL COMMENT '跑腿员编号',
+  `stage` VARCHAR(20) NULL COMMENT '触发提醒时的订单状态',
+  `created` BIGINT NULL COMMENT '首次提醒时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_alerts_orderId_round_stage` (`orderId`, `round`, `stage`),
+  CONSTRAINT `fk_alerts_runnerId` FOREIGN KEY (`runnerId`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_alerts_orderId` FOREIGN KEY (`orderId`) REFERENCES `orders` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin COMMENT='超时提醒';</pre></details></section><section id="messages"><small>沟通与通知　需求 8.13 order_message</small><h2>订单消息　<code>messages</code></h2><div class="scroll"><table><thead><tr><th>字段</th><th>类型</th><th>约束</th><th>默认值</th><th>外键目标</th><th>业务含义与输入规则</th></tr></thead><tbody><tr><td><code>id</code></td><td>INT</td><td>主键</td><td><code>自增</code></td><td>—</td><td>记录编号</td></tr><tr><td><code>orderId</code></td><td>INT</td><td>非空</td><td><code>—</code></td><td><a href="#orders">orders.id</a></td><td>订单编号，关联内部主键</td></tr><tr><td><code>round</code></td><td>INT</td><td>非空</td><td><code>—</code></td><td>—</td><td>接单轮次，从 0 开始，每次成功接单递增</td></tr><tr><td><code>sender</code></td><td>INT</td><td>非空</td><td><code>—</code></td><td><a href="#users">users.id</a></td><td>发送用户编号</td></tr><tr><td><code>content</code></td><td>TEXT</td><td>可空</td><td><code>—</code></td><td>—</td><td>消息文字，最多 1000 字符，图文至少一项</td></tr><tr><td><code>image</code></td><td>INT</td><td>可空</td><td><code>—</code></td><td><a href="#images">images.id</a></td><td>关联图片编号</td></tr><tr><td><code>created</code></td><td>BIGINT</td><td>非空</td><td><code>—</code></td><td>—</td><td>创建时间</td></tr></tbody></table></div><h3>索引与唯一约束</h3><ul><li><code>KEY `chat` (`orderId`, `round`, `id`)</code></li><li><code>UNIQUE KEY `uq_messages_image` (`image`)</code></li></ul><details><summary>建表语句及检查约束</summary><pre>CREATE TABLE IF NOT EXISTS `messages` (
+  `id` INT NOT NULL AUTO_INCREMENT COMMENT '记录编号',
+  `orderId` INT NOT NULL COMMENT '订单编号，关联内部主键',
+  `round` INT NOT NULL COMMENT '接单轮次，从 0 开始，每次成功接单递增',
+  `sender` INT NOT NULL COMMENT '发送用户编号',
+  `content` TEXT NULL COMMENT '消息文字，最多 1000 字符，图文至少一项',
+  `image` INT NULL COMMENT '关联图片编号',
+  `created` BIGINT NOT NULL COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  KEY `chat` (`orderId`, `round`, `id`),
+  UNIQUE KEY `uq_messages_image` (`image`),
+  CONSTRAINT `fk_messages_image` FOREIGN KEY (`image`) REFERENCES `images` (`id`),
+  CONSTRAINT `fk_messages_sender` FOREIGN KEY (`sender`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_messages_orderId` FOREIGN KEY (`orderId`) REFERENCES `orders` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin COMMENT='订单消息';</pre></details></section><section id="notifications"><small>沟通与通知　需求 8.15 user_notification</small><h2>站内通知　<code>notifications</code></h2><div class="scroll"><table><thead><tr><th>字段</th><th>类型</th><th>约束</th><th>默认值</th><th>外键目标</th><th>业务含义与输入规则</th></tr></thead><tbody><tr><td><code>id</code></td><td>INT</td><td>主键</td><td><code>自增</code></td><td>—</td><td>记录编号</td></tr><tr><td><code>userId</code></td><td>INT</td><td>非空</td><td><code>—</code></td><td><a href="#users">users.id</a></td><td>用户编号</td></tr><tr><td><code>orderId</code></td><td>INT</td><td>可空</td><td><code>—</code></td><td><a href="#orders">orders.id</a></td><td>订单编号，关联内部主键</td></tr><tr><td><code>announcementId</code></td><td>INT</td><td>可空</td><td><code>—</code></td><td><a href="#announcements">announcements.id</a></td><td>关联公告</td></tr><tr><td><code>complaintId</code></td><td>INT</td><td>可空</td><td><code>—</code></td><td><a href="#complaints">complaints.id</a></td><td>关联投诉</td></tr><tr><td><code>type</code></td><td>VARCHAR(24)</td><td>非空</td><td><code>—</code></td><td>—</td><td>订单、沟通、公告、投诉、认证或信用通知</td></tr><tr><td><code>title</code></td><td>VARCHAR(150)</td><td>非空</td><td><code>—</code></td><td>—</td><td>标题</td></tr><tr><td><code>content</code></td><td>TEXT</td><td>非空</td><td><code>—</code></td><td>—</td><td>正文</td></tr><tr><td><code>created</code></td><td>BIGINT</td><td>非空</td><td><code>—</code></td><td>—</td><td>创建时间</td></tr><tr><td><code>readAt</code></td><td>BIGINT</td><td>可空</td><td><code>—</code></td><td>—</td><td>已读时间，空值为未读</td></tr></tbody></table></div><h3>索引与唯一约束</h3><ul><li><code>KEY `inbox` (`userId`, `readAt`, `id`)</code></li><li><code>UNIQUE KEY `uq_notifications_userId_announcementId` (`userId`, `announcementId`)</code></li></ul><p>引用本表的字段　<a href="#message_rounds">message_rounds.id</a></p><details><summary>建表语句及检查约束</summary><pre>CREATE TABLE IF NOT EXISTS `notifications` (
+  `id` INT NOT NULL AUTO_INCREMENT COMMENT '记录编号',
+  `userId` INT NOT NULL COMMENT '用户编号',
+  `orderId` INT NULL COMMENT '订单编号，关联内部主键',
+  `announcementId` INT NULL COMMENT '关联公告',
+  `complaintId` INT NULL COMMENT '关联投诉',
+  `type` VARCHAR(24) NOT NULL COMMENT '订单、沟通、公告、投诉、认证或信用通知',
+  `title` VARCHAR(150) NOT NULL COMMENT '标题',
+  `content` TEXT NOT NULL COMMENT '正文',
+  `created` BIGINT NOT NULL COMMENT '创建时间',
+  `readAt` BIGINT NULL COMMENT '已读时间，空值为未读',
+  PRIMARY KEY (`id`),
+  KEY `inbox` (`userId`, `readAt`, `id`),
+  UNIQUE KEY `uq_notifications_userId_announcementId` (`userId`, `announcementId`),
+  CONSTRAINT `fk_notifications_complaintId` FOREIGN KEY (`complaintId`) REFERENCES `complaints` (`id`),
+  CONSTRAINT `fk_notifications_announcementId` FOREIGN KEY (`announcementId`) REFERENCES `announcements` (`id`),
+  CONSTRAINT `fk_notifications_orderId` FOREIGN KEY (`orderId`) REFERENCES `orders` (`id`),
+  CONSTRAINT `fk_notifications_userId` FOREIGN KEY (`userId`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin COMMENT='站内通知';</pre></details></section><section id="message_rounds"><small>沟通与通知　扩展表</small><h2>消息通知轮次　<code>message_rounds</code></h2><div class="scroll"><table><thead><tr><th>字段</th><th>类型</th><th>约束</th><th>默认值</th><th>外键目标</th><th>业务含义与输入规则</th></tr></thead><tbody><tr><td><code>id</code></td><td>INT</td><td>主键</td><td><code>—</code></td><td><a href="#notifications">notifications.id</a></td><td>消息通知编号</td></tr><tr><td><code>round</code></td><td>INT</td><td>非空</td><td><code>—</code></td><td>—</td><td>接单轮次，从 0 开始，每次成功接单递增</td></tr></tbody></table></div><details><summary>建表语句及检查约束</summary><pre>CREATE TABLE IF NOT EXISTS `message_rounds` (
+  `id` INT NOT NULL COMMENT '消息通知编号',
+  `round` INT NOT NULL COMMENT '接单轮次，从 0 开始，每次成功接单递增',
+  PRIMARY KEY (`id`),
+  CONSTRAINT `fk_message_rounds_id` FOREIGN KEY (`id`) REFERENCES `notifications` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin COMMENT='消息通知轮次';</pre></details></section><section id="announcements"><small>沟通与通知　需求 8.17 sys_announcement</small><h2>校园公告　<code>announcements</code></h2><div class="scroll"><table><thead><tr><th>字段</th><th>类型</th><th>约束</th><th>默认值</th><th>外键目标</th><th>业务含义与输入规则</th></tr></thead><tbody><tr><td><code>id</code></td><td>INT</td><td>主键</td><td><code>自增</code></td><td>—</td><td>记录编号</td></tr><tr><td><code>title</code></td><td>VARCHAR(150)</td><td>非空</td><td><code>—</code></td><td>—</td><td>公告标题，最多 150 字符</td></tr><tr><td><code>content</code></td><td>TEXT</td><td>非空</td><td><code>—</code></td><td>—</td><td>公告正文，最多 10000 字符</td></tr><tr><td><code>category</code></td><td>VARCHAR(30)</td><td>非空</td><td><code>—</code></td><td>—</td><td>NOTICE、ACTIVITY、SERVICE</td></tr><tr><td><code>status</code></td><td>VARCHAR(20)</td><td>非空</td><td><code>'DRAFT'</code></td><td>—</td><td>DRAFT、PUBLISHED、OFFLINE</td></tr><tr><td><code>top</code></td><td>TINYINT</td><td>可空</td><td><code>0</code></td><td>—</td><td>是否置顶</td></tr><tr><td><code>publishAt</code></td><td>BIGINT</td><td>可空</td><td><code>—</code></td><td>—</td><td>计划或实际发布时间</td></tr><tr><td><code>expireAt</code></td><td>BIGINT</td><td>可空</td><td><code>—</code></td><td>—</td><td>到期时间</td></tr><tr><td><code>adminId</code></td><td>INT</td><td>非空</td><td><code>—</code></td><td><a href="#admins">admins.id</a></td><td>操作管理员编号</td></tr><tr><td><code>publisher</code></td><td>INT</td><td>可空</td><td><code>—</code></td><td><a href="#admins">admins.id</a></td><td>发布公告的管理员编号</td></tr><tr><td><code>created</code></td><td>BIGINT</td><td>非空</td><td><code>—</code></td><td>—</td><td>创建时间</td></tr><tr><td><code>updated</code></td><td>BIGINT</td><td>非空</td><td><code>—</code></td><td>—</td><td>最后修改时间</td></tr><tr><td><code>notified</code></td><td>TINYINT</td><td>可空</td><td><code>0</code></td><td>—</td><td>是否完成通知分发</td></tr></tbody></table></div><p>引用本表的字段　<a href="#notifications">notifications.announcementId</a></p><details><summary>建表语句及检查约束</summary><pre>CREATE TABLE IF NOT EXISTS `announcements` (
+  `id` INT NOT NULL AUTO_INCREMENT COMMENT '记录编号',
+  `title` VARCHAR(150) NOT NULL COMMENT '公告标题，最多 150 字符',
+  `content` TEXT NOT NULL COMMENT '公告正文，最多 10000 字符',
+  `category` VARCHAR(30) NOT NULL COMMENT 'NOTICE、ACTIVITY、SERVICE',
+  `status` VARCHAR(20) NOT NULL DEFAULT 'DRAFT' COMMENT 'DRAFT、PUBLISHED、OFFLINE',
+  `top` TINYINT NULL DEFAULT 0 COMMENT '是否置顶',
+  `publishAt` BIGINT NULL COMMENT '计划或实际发布时间',
+  `expireAt` BIGINT NULL COMMENT '到期时间',
+  `adminId` INT NOT NULL COMMENT '操作管理员编号',
+  `publisher` INT NULL COMMENT '发布公告的管理员编号',
+  `created` BIGINT NOT NULL COMMENT '创建时间',
+  `updated` BIGINT NOT NULL COMMENT '最后修改时间',
+  `notified` TINYINT NULL DEFAULT 0 COMMENT '是否完成通知分发',
+  PRIMARY KEY (`id`),
+  CONSTRAINT `fk_announcements_publisher` FOREIGN KEY (`publisher`) REFERENCES `admins` (`id`),
+  CONSTRAINT `fk_announcements_adminId` FOREIGN KEY (`adminId`) REFERENCES `admins` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin COMMENT='校园公告';</pre></details></section><section id="evaluations"><small>评价与账务　需求 8.9 order_evaluation</small><h2>服务评价　<code>evaluations</code></h2><div class="scroll"><table><thead><tr><th>字段</th><th>类型</th><th>约束</th><th>默认值</th><th>外键目标</th><th>业务含义与输入规则</th></tr></thead><tbody><tr><td><code>id</code></td><td>INT</td><td>主键</td><td><code>自增</code></td><td>—</td><td>记录编号</td></tr><tr><td><code>orderId</code></td><td>INT</td><td>非空</td><td><code>—</code></td><td><a href="#orders">orders.id</a></td><td>订单编号，关联内部主键</td></tr><tr><td><code>publisherId</code></td><td>INT</td><td>非空</td><td><code>—</code></td><td><a href="#users">users.id</a></td><td>发布者编号</td></tr><tr><td><code>runnerId</code></td><td>INT</td><td>非空</td><td><code>—</code></td><td><a href="#users">users.id</a></td><td>跑腿员编号</td></tr><tr><td><code>rating</code></td><td>TINYINT</td><td>非空</td><td><code>—</code></td><td>—</td><td>服务评分，1 至 5 星</td></tr><tr><td><code>content</code></td><td>TEXT</td><td>可空</td><td><code>—</code></td><td>—</td><td>评价正文，最多 500 字符</td></tr><tr><td><code>created</code></td><td>BIGINT</td><td>非空</td><td><code>—</code></td><td>—</td><td>创建时间</td></tr><tr><td><code>hidden</code></td><td>TINYINT</td><td>可空</td><td><code>0</code></td><td>—</td><td>是否隐藏评价内容</td></tr></tbody></table></div><h3>索引与唯一约束</h3><ul><li><code>UNIQUE KEY `uq_evaluations_orderId` (`orderId`)</code></li></ul><details><summary>建表语句及检查约束</summary><pre>CREATE TABLE IF NOT EXISTS `evaluations` (
+  `id` INT NOT NULL AUTO_INCREMENT COMMENT '记录编号',
+  `orderId` INT NOT NULL COMMENT '订单编号，关联内部主键',
+  `publisherId` INT NOT NULL COMMENT '发布者编号',
+  `runnerId` INT NOT NULL COMMENT '跑腿员编号',
+  `rating` TINYINT NOT NULL COMMENT '服务评分，1 至 5 星',
+  `content` TEXT NULL COMMENT '评价正文，最多 500 字符',
+  `created` BIGINT NOT NULL COMMENT '创建时间',
+  `hidden` TINYINT NULL DEFAULT 0 COMMENT '是否隐藏评价内容',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_evaluations_orderId` (`orderId`),
+  CONSTRAINT `fk_evaluations_runnerId` FOREIGN KEY (`runnerId`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_evaluations_publisherId` FOREIGN KEY (`publisherId`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_evaluations_orderId` FOREIGN KEY (`orderId`) REFERENCES `orders` (`id`),
+  CHECK (rating BETWEEN 1 AND 5)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin COMMENT='服务评价';</pre></details></section><section id="income"><small>评价与账务　需求 8.16 runner_income_record</small><h2>收入账单　<code>income</code></h2><div class="scroll"><table><thead><tr><th>字段</th><th>类型</th><th>约束</th><th>默认值</th><th>外键目标</th><th>业务含义与输入规则</th></tr></thead><tbody><tr><td><code>id</code></td><td>INT</td><td>主键</td><td><code>自增</code></td><td>—</td><td>记录编号</td></tr><tr><td><code>orderId</code></td><td>INT</td><td>非空</td><td><code>—</code></td><td><a href="#orders">orders.id</a></td><td>订单编号，关联内部主键</td></tr><tr><td><code>runnerId</code></td><td>INT</td><td>非空</td><td><code>—</code></td><td><a href="#users">users.id</a></td><td>跑腿员编号</td></tr><tr><td><code>no</code></td><td>VARCHAR(48)</td><td>非空</td><td><code>—</code></td><td>—</td><td>原始订单编号快照</td></tr><tr><td><code>category</code></td><td>VARCHAR(30)</td><td>非空</td><td><code>—</code></td><td>—</td><td>分类名称快照</td></tr><tr><td><code>amount</code></td><td>INT</td><td>可空</td><td><code>—</code></td><td>—</td><td>约定收入，未约定为空</td></tr><tr><td><code>completed</code></td><td>BIGINT</td><td>非空</td><td><code>—</code></td><td>—</td><td>完成时间</td></tr><tr><td><code>status</code></td><td>VARCHAR(20)</td><td>非空</td><td><code>'VALID'</code></td><td>—</td><td>VALID 有效或 REVERSED 已冲正</td></tr><tr><td><code>reversed</code></td><td>BIGINT</td><td>可空</td><td><code>—</code></td><td>—</td><td>冲正时间</td></tr><tr><td><code>reason</code></td><td>VARCHAR(500)</td><td>可空</td><td><code>—</code></td><td>—</td><td>处理说明或变更原因</td></tr></tbody></table></div><h3>索引与唯一约束</h3><ul><li><code>KEY `ledger` (`runnerId`, `completed`)</code></li><li><code>UNIQUE KEY `uq_income_orderId` (`orderId`)</code></li></ul><details><summary>建表语句及检查约束</summary><pre>CREATE TABLE IF NOT EXISTS `income` (
+  `id` INT NOT NULL AUTO_INCREMENT COMMENT '记录编号',
+  `orderId` INT NOT NULL COMMENT '订单编号，关联内部主键',
+  `runnerId` INT NOT NULL COMMENT '跑腿员编号',
+  `no` VARCHAR(48) NOT NULL COMMENT '原始订单编号快照',
+  `category` VARCHAR(30) NOT NULL COMMENT '分类名称快照',
+  `amount` INT NULL COMMENT '约定收入，未约定为空',
+  `completed` BIGINT NOT NULL COMMENT '完成时间',
+  `status` VARCHAR(20) NOT NULL DEFAULT 'VALID' COMMENT 'VALID 有效或 REVERSED 已冲正',
+  `reversed` BIGINT NULL COMMENT '冲正时间',
+  `reason` VARCHAR(500) NULL COMMENT '处理说明或变更原因',
+  PRIMARY KEY (`id`),
+  KEY `ledger` (`runnerId`, `completed`),
+  UNIQUE KEY `uq_income_orderId` (`orderId`),
+  CONSTRAINT `fk_income_runnerId` FOREIGN KEY (`runnerId`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_income_orderId` FOREIGN KEY (`orderId`) REFERENCES `orders` (`id`),
+  CHECK (status IN ('VALID','REVERSED')),
+  CHECK (amount IS NULL OR amount&gt;=0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin COMMENT='收入账单';</pre></details></section><section id="credits"><small>评价与账务　扩展表</small><h2>信用流水　<code>credits</code></h2><div class="scroll"><table><thead><tr><th>字段</th><th>类型</th><th>约束</th><th>默认值</th><th>外键目标</th><th>业务含义与输入规则</th></tr></thead><tbody><tr><td><code>id</code></td><td>INT</td><td>主键</td><td><code>自增</code></td><td>—</td><td>记录编号</td></tr><tr><td><code>userId</code></td><td>INT</td><td>非空</td><td><code>—</code></td><td><a href="#users">users.id</a></td><td>用户编号</td></tr><tr><td><code>orderId</code></td><td>INT</td><td>可空</td><td><code>—</code></td><td><a href="#orders">orders.id</a></td><td>订单编号，关联内部主键</td></tr><tr><td><code>rule</code></td><td>VARCHAR(40)</td><td>非空</td><td><code>—</code></td><td>—</td><td>计分规则</td></tr><tr><td><code>ref</code></td><td>VARCHAR(150)</td><td>非空</td><td><code>—</code></td><td>—</td><td>计分事项唯一标识，防止重复记分</td></tr><tr><td><code>delta</code></td><td>INT</td><td>非空</td><td><code>—</code></td><td>—</td><td>实际变化分值</td></tr><tr><td><code>balance</code></td><td>INT</td><td>非空</td><td><code>—</code></td><td>—</td><td>变更后分数，0 至 100</td></tr><tr><td><code>reason</code></td><td>VARCHAR(500)</td><td>非空</td><td><code>—</code></td><td>—</td><td>处理说明或变更原因</td></tr><tr><td><code>created</code></td><td>BIGINT</td><td>非空</td><td><code>—</code></td><td>—</td><td>创建时间</td></tr><tr><td><code>adminId</code></td><td>INT</td><td>可空</td><td><code>—</code></td><td><a href="#admins">admins.id</a></td><td>操作管理员编号</td></tr></tbody></table></div><h3>索引与唯一约束</h3><ul><li><code>KEY `credit_user` (`userId`, `id`)</code></li><li><code>UNIQUE KEY `uq_credits_ref` (`ref`)</code></li></ul><p>引用本表的字段　<a href="#appeals">appeals.creditId</a></p><details><summary>建表语句及检查约束</summary><pre>CREATE TABLE IF NOT EXISTS `credits` (
+  `id` INT NOT NULL AUTO_INCREMENT COMMENT '记录编号',
+  `userId` INT NOT NULL COMMENT '用户编号',
+  `orderId` INT NULL COMMENT '订单编号，关联内部主键',
+  `rule` VARCHAR(40) NOT NULL COMMENT '计分规则',
+  `ref` VARCHAR(150) NOT NULL COMMENT '计分事项唯一标识，防止重复记分',
+  `delta` INT NOT NULL COMMENT '实际变化分值',
+  `balance` INT NOT NULL COMMENT '变更后分数，0 至 100',
+  `reason` VARCHAR(500) NOT NULL COMMENT '处理说明或变更原因',
+  `created` BIGINT NOT NULL COMMENT '创建时间',
+  `adminId` INT NULL COMMENT '操作管理员编号',
+  PRIMARY KEY (`id`),
+  KEY `credit_user` (`userId`, `id`),
+  UNIQUE KEY `uq_credits_ref` (`ref`),
+  CONSTRAINT `fk_credits_adminId` FOREIGN KEY (`adminId`) REFERENCES `admins` (`id`),
+  CONSTRAINT `fk_credits_orderId` FOREIGN KEY (`orderId`) REFERENCES `orders` (`id`),
+  CONSTRAINT `fk_credits_userId` FOREIGN KEY (`userId`) REFERENCES `users` (`id`),
+  CHECK (balance BETWEEN 0 AND 100)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin COMMENT='信用流水';</pre></details></section><section id="appeals"><small>评价与账务　扩展表</small><h2>信用申诉　<code>appeals</code></h2><div class="scroll"><table><thead><tr><th>字段</th><th>类型</th><th>约束</th><th>默认值</th><th>外键目标</th><th>业务含义与输入规则</th></tr></thead><tbody><tr><td><code>id</code></td><td>INT</td><td>主键</td><td><code>自增</code></td><td>—</td><td>记录编号</td></tr><tr><td><code>userId</code></td><td>INT</td><td>非空</td><td><code>—</code></td><td><a href="#users">users.id</a></td><td>用户编号</td></tr><tr><td><code>creditId</code></td><td>INT</td><td>可空</td><td><code>—</code></td><td><a href="#credits">credits.id</a></td><td>申诉对应的信用流水</td></tr><tr><td><code>content</code></td><td>TEXT</td><td>可空</td><td><code>—</code></td><td>—</td><td>复核说明，2 至 500 字符</td></tr><tr><td><code>status</code></td><td>VARCHAR(20)</td><td>可空</td><td><code>'PENDING'</code></td><td>—</td><td>PENDING、APPROVED、REJECTED</td></tr><tr><td><code>created</code></td><td>BIGINT</td><td>可空</td><td><code>—</code></td><td>—</td><td>创建时间</td></tr><tr><td><code>result</code></td><td>VARCHAR(1000)</td><td>可空</td><td><code>—</code></td><td>—</td><td>复核意见，最多 300 字符</td></tr><tr><td><code>handled</code></td><td>BIGINT</td><td>可空</td><td><code>—</code></td><td>—</td><td>处理时间</td></tr><tr><td><code>adminId</code></td><td>INT</td><td>可空</td><td><code>—</code></td><td><a href="#admins">admins.id</a></td><td>操作管理员编号</td></tr></tbody></table></div><h3>索引与唯一约束</h3><ul><li><code>UNIQUE KEY `uq_appeals_creditId` (`creditId`)</code></li></ul><details><summary>建表语句及检查约束</summary><pre>CREATE TABLE IF NOT EXISTS `appeals` (
+  `id` INT NOT NULL AUTO_INCREMENT COMMENT '记录编号',
+  `userId` INT NOT NULL COMMENT '用户编号',
+  `creditId` INT NULL COMMENT '申诉对应的信用流水',
+  `content` TEXT NULL COMMENT '复核说明，2 至 500 字符',
+  `status` VARCHAR(20) NULL DEFAULT 'PENDING' COMMENT 'PENDING、APPROVED、REJECTED',
+  `created` BIGINT NULL COMMENT '创建时间',
+  `result` VARCHAR(1000) NULL COMMENT '复核意见，最多 300 字符',
+  `handled` BIGINT NULL COMMENT '处理时间',
+  `adminId` INT NULL COMMENT '操作管理员编号',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_appeals_creditId` (`creditId`),
+  CONSTRAINT `fk_appeals_adminId` FOREIGN KEY (`adminId`) REFERENCES `admins` (`id`),
+  CONSTRAINT `fk_appeals_creditId` FOREIGN KEY (`creditId`) REFERENCES `credits` (`id`),
+  CONSTRAINT `fk_appeals_userId` FOREIGN KEY (`userId`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin COMMENT='信用申诉';</pre></details></section><section id="complaints"><small>纠纷与管理　需求 8.14 order_complaint</small><h2>订单投诉　<code>complaints</code></h2><div class="scroll"><table><thead><tr><th>字段</th><th>类型</th><th>约束</th><th>默认值</th><th>外键目标</th><th>业务含义与输入规则</th></tr></thead><tbody><tr><td><code>id</code></td><td>INT</td><td>主键</td><td><code>自增</code></td><td>—</td><td>记录编号</td></tr><tr><td><code>no</code></td><td>VARCHAR(48)</td><td>非空</td><td><code>—</code></td><td>—</td><td>投诉编号</td></tr><tr><td><code>orderId</code></td><td>INT</td><td>非空</td><td><code>—</code></td><td><a href="#orders">orders.id</a></td><td>订单编号，关联内部主键</td></tr><tr><td><code>round</code></td><td>INT</td><td>非空</td><td><code>—</code></td><td>—</td><td>接单轮次，从 0 开始，每次成功接单递增</td></tr><tr><td><code>userId</code></td><td>INT</td><td>非空</td><td><code>—</code></td><td><a href="#users">users.id</a></td><td>用户编号</td></tr><tr><td><code>type</code></td><td>VARCHAR(24)</td><td>非空</td><td><code>—</code></td><td>—</td><td>业务类型</td></tr><tr><td><code>description</code></td><td>TEXT</td><td>非空</td><td><code>—</code></td><td>—</td><td>投诉内容，最多 1000 字符</td></tr><tr><td><code>image</code></td><td>INT</td><td>可空</td><td><code>—</code></td><td><a href="#images">images.id</a></td><td>关联图片编号</td></tr><tr><td><code>status</code></td><td>VARCHAR(20)</td><td>非空</td><td><code>'PENDING'</code></td><td>—</td><td>PENDING、PROCESSING、RESOLVED、REJECTED</td></tr><tr><td><code>created</code></td><td>BIGINT</td><td>非空</td><td><code>—</code></td><td>—</td><td>创建时间</td></tr><tr><td><code>result</code></td><td>VARCHAR(1000)</td><td>可空</td><td><code>—</code></td><td>—</td><td>处理意见，最多 1000 字符</td></tr><tr><td><code>adminId</code></td><td>INT</td><td>可空</td><td><code>—</code></td><td><a href="#admins">admins.id</a></td><td>操作管理员编号</td></tr><tr><td><code>handled</code></td><td>BIGINT</td><td>可空</td><td><code>—</code></td><td>—</td><td>处理时间</td></tr></tbody></table></div><h3>索引与唯一约束</h3><ul><li><code>KEY `user_cases` (`userId`, `id` DESC)</code></li><li><code>UNIQUE KEY `one_case` (orderId, `round`, (CASE WHEN status IN ('PENDING','PROCESSING') THEN userId ELSE NULL END))</code></li><li><code>UNIQUE KEY `uq_complaints_no` (`no`)</code></li></ul><p>引用本表的字段　<a href="#notifications">notifications.complaintId</a>　<a href="#complaint_runners">complaint_runners.id</a></p><details><summary>建表语句及检查约束</summary><pre>CREATE TABLE IF NOT EXISTS `complaints` (
+  `id` INT NOT NULL AUTO_INCREMENT COMMENT '记录编号',
+  `no` VARCHAR(48) NOT NULL COMMENT '投诉编号',
+  `orderId` INT NOT NULL COMMENT '订单编号，关联内部主键',
+  `round` INT NOT NULL COMMENT '接单轮次，从 0 开始，每次成功接单递增',
+  `userId` INT NOT NULL COMMENT '用户编号',
+  `type` VARCHAR(24) NOT NULL COMMENT '业务类型',
+  `description` TEXT NOT NULL COMMENT '投诉内容，最多 1000 字符',
+  `image` INT NULL COMMENT '关联图片编号',
+  `status` VARCHAR(20) NOT NULL DEFAULT 'PENDING' COMMENT 'PENDING、PROCESSING、RESOLVED、REJECTED',
+  `created` BIGINT NOT NULL COMMENT '创建时间',
+  `result` VARCHAR(1000) NULL COMMENT '处理意见，最多 1000 字符',
+  `adminId` INT NULL COMMENT '操作管理员编号',
+  `handled` BIGINT NULL COMMENT '处理时间',
+  PRIMARY KEY (`id`),
+  KEY `user_cases` (`userId`, `id` DESC),
+  UNIQUE KEY `one_case` (orderId, `round`, (CASE WHEN status IN ('PENDING','PROCESSING') THEN userId ELSE NULL END)),
+  UNIQUE KEY `uq_complaints_no` (`no`),
+  CONSTRAINT `fk_complaints_adminId` FOREIGN KEY (`adminId`) REFERENCES `admins` (`id`),
+  CONSTRAINT `fk_complaints_image` FOREIGN KEY (`image`) REFERENCES `images` (`id`),
+  CONSTRAINT `fk_complaints_userId` FOREIGN KEY (`userId`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_complaints_orderId` FOREIGN KEY (`orderId`) REFERENCES `orders` (`id`),
+  CHECK (status IN ('PENDING','PROCESSING','RESOLVED','REJECTED'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin COMMENT='订单投诉';</pre></details></section><section id="complaint_runners"><small>纠纷与管理　扩展表</small><h2>投诉时的跑腿员　<code>complaint_runners</code></h2><div class="scroll"><table><thead><tr><th>字段</th><th>类型</th><th>约束</th><th>默认值</th><th>外键目标</th><th>业务含义与输入规则</th></tr></thead><tbody><tr><td><code>id</code></td><td>INT</td><td>主键</td><td><code>—</code></td><td><a href="#complaints">complaints.id</a></td><td>投诉编号，关联内部主键</td></tr><tr><td><code>runnerId</code></td><td>INT</td><td>可空</td><td><code>—</code></td><td><a href="#users">users.id</a></td><td>跑腿员编号</td></tr></tbody></table></div><details><summary>建表语句及检查约束</summary><pre>CREATE TABLE IF NOT EXISTS `complaint_runners` (
+  `id` INT NOT NULL COMMENT '投诉编号，关联内部主键',
+  `runnerId` INT NULL COMMENT '跑腿员编号',
+  PRIMARY KEY (`id`),
+  CONSTRAINT `fk_complaint_runners_runnerId` FOREIGN KEY (`runnerId`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_complaint_runners_id` FOREIGN KEY (`id`) REFERENCES `complaints` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin COMMENT='投诉时的跑腿员';</pre></details></section><section id="audit"><small>纠纷与管理　扩展表</small><h2>管理审计　<code>audit</code></h2><div class="scroll"><table><thead><tr><th>字段</th><th>类型</th><th>约束</th><th>默认值</th><th>外键目标</th><th>业务含义与输入规则</th></tr></thead><tbody><tr><td><code>id</code></td><td>INT</td><td>主键</td><td><code>自增</code></td><td>—</td><td>记录编号</td></tr><tr><td><code>adminId</code></td><td>INT</td><td>非空</td><td><code>—</code></td><td><a href="#admins">admins.id</a></td><td>操作管理员编号</td></tr><tr><td><code>action</code></td><td>VARCHAR(100)</td><td>非空</td><td><code>—</code></td><td>—</td><td>操作名称</td></tr><tr><td><code>subject</code></td><td>VARCHAR(50)</td><td>非空</td><td><code>—</code></td><td>—</td><td>操作对象类型</td></tr><tr><td><code>target</code></td><td>INT</td><td>非空</td><td><code>—</code></td><td>—</td><td>操作对象编号</td></tr><tr><td><code>detail</code></td><td>TEXT</td><td>非空</td><td><code>—</code></td><td>—</td><td>审计摘要</td></tr><tr><td><code>created</code></td><td>BIGINT</td><td>非空</td><td><code>—</code></td><td>—</td><td>创建时间</td></tr></tbody></table></div><h3>索引与唯一约束</h3><ul><li><code>KEY `audit_trace` (`subject`, `target`)</code></li></ul><details><summary>建表语句及检查约束</summary><pre>CREATE TABLE IF NOT EXISTS `audit` (
+  `id` INT NOT NULL AUTO_INCREMENT COMMENT '记录编号',
+  `adminId` INT NOT NULL COMMENT '操作管理员编号',
+  `action` VARCHAR(100) NOT NULL COMMENT '操作名称',
+  `subject` VARCHAR(50) NOT NULL COMMENT '操作对象类型',
+  `target` INT NOT NULL COMMENT '操作对象编号',
+  `detail` TEXT NOT NULL COMMENT '审计摘要',
+  `created` BIGINT NOT NULL COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  KEY `audit_trace` (`subject`, `target`),
+  CONSTRAINT `fk_audit_adminId` FOREIGN KEY (`adminId`) REFERENCES `admins` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin COMMENT='管理审计';</pre></details></section><section id="settings"><small>纠纷与管理　扩展表</small><h2>系统参数　<code>settings</code></h2><div class="scroll"><table><thead><tr><th>字段</th><th>类型</th><th>约束</th><th>默认值</th><th>外键目标</th><th>业务含义与输入规则</th></tr></thead><tbody><tr><td><code>id</code></td><td>INT</td><td>主键</td><td><code>—</code></td><td>—</td><td>单例配置，使用编号 1</td></tr><tr><td><code>value</code></td><td>JSON</td><td>非空</td><td><code>—</code></td><td>—</td><td>接单上限、提醒分钟数与五项推荐权重的 JSON</td></tr></tbody></table></div><details><summary>建表语句及检查约束</summary><pre>CREATE TABLE IF NOT EXISTS `settings` (
+  `id` INT NOT NULL COMMENT '单例配置，使用编号 1',
+  `value` JSON NOT NULL COMMENT '接单上限、提醒分钟数与五项推荐权重的 JSON',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin COMMENT='系统参数';</pre></details></section><section id="preferences"><small>推荐与文件　扩展表</small><h2>推荐偏好　<code>preferences</code></h2><div class="scroll"><table><thead><tr><th>字段</th><th>类型</th><th>约束</th><th>默认值</th><th>外键目标</th><th>业务含义与输入规则</th></tr></thead><tbody><tr><td><code>id</code></td><td>INT</td><td>主键</td><td><code>—</code></td><td><a href="#users">users.id</a></td><td>设置偏好的用户编号</td></tr><tr><td><code>categoryId</code></td><td>INT</td><td>可空</td><td><code>—</code></td><td><a href="#categories">categories.id</a></td><td>优先推荐分类，空值按历史计算</td></tr><tr><td><code>campus</code></td><td>VARCHAR(40)</td><td>可空</td><td><code>—</code></td><td>—</td><td>校区，最多 40 字符</td></tr><tr><td><code>area</code></td><td>VARCHAR(40)</td><td>可空</td><td><code>—</code></td><td>—</td><td>区域，最多 40 字符</td></tr></tbody></table></div><details><summary>建表语句及检查约束</summary><pre>CREATE TABLE IF NOT EXISTS `preferences` (
+  `id` INT NOT NULL COMMENT '设置偏好的用户编号',
+  `categoryId` INT NULL COMMENT '优先推荐分类，空值按历史计算',
+  `campus` VARCHAR(40) NULL COMMENT '校区，最多 40 字符',
+  `area` VARCHAR(40) NULL COMMENT '区域，最多 40 字符',
+  PRIMARY KEY (`id`),
+  CONSTRAINT `fk_preferences_categoryId` FOREIGN KEY (`categoryId`) REFERENCES `categories` (`id`),
+  CONSTRAINT `fk_preferences_id` FOREIGN KEY (`id`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin COMMENT='推荐偏好';</pre></details></section><section id="impressions"><small>推荐与文件　扩展表</small><h2>列表曝光与接单归因　<code>impressions</code></h2><div class="scroll"><table><thead><tr><th>字段</th><th>类型</th><th>约束</th><th>默认值</th><th>外键目标</th><th>业务含义与输入规则</th></tr></thead><tbody><tr><td><code>id</code></td><td>INT</td><td>主键</td><td><code>自增</code></td><td>—</td><td>记录编号</td></tr><tr><td><code>userId</code></td><td>INT</td><td>可空</td><td><code>—</code></td><td><a href="#users">users.id</a></td><td>用户编号</td></tr><tr><td><code>orderId</code></td><td>INT</td><td>可空</td><td><code>—</code></td><td><a href="#orders">orders.id</a></td><td>订单编号，关联内部主键</td></tr><tr><td><code>round</code></td><td>INT</td><td>可空</td><td><code>—</code></td><td>—</td><td>曝光时的轮次，接单前记录</td></tr><tr><td><code>source</code></td><td>VARCHAR(20)</td><td>可空</td><td><code>—</code></td><td>—</td><td>列表来源，hall 或 recommend</td></tr><tr><td><code>score</code></td><td>DECIMAL(6,2)</td><td>可空</td><td><code>—</code></td><td>—</td><td>推荐匹配分，普通列表为空</td></tr><tr><td><code>created</code></td><td>BIGINT</td><td>可空</td><td><code>—</code></td><td>—</td><td>最近一次返回列表的时间</td></tr><tr><td><code>accepted</code></td><td>BIGINT</td><td>可空</td><td><code>—</code></td><td>—</td><td>接单归因时间，未转化为空</td></tr></tbody></table></div><h3>索引与唯一约束</h3><ul><li><code>UNIQUE KEY `uq_impressions_userId_orderId_round_source` (`userId`, `orderId`, `round`, `source`)</code></li></ul><details><summary>建表语句及检查约束</summary><pre>CREATE TABLE IF NOT EXISTS `impressions` (
+  `id` INT NOT NULL AUTO_INCREMENT COMMENT '记录编号',
+  `userId` INT NULL COMMENT '用户编号',
+  `orderId` INT NULL COMMENT '订单编号，关联内部主键',
+  `round` INT NULL COMMENT '曝光时的轮次，接单前记录',
+  `source` VARCHAR(20) NULL COMMENT '列表来源，hall 或 recommend',
+  `score` DECIMAL(6,2) NULL COMMENT '推荐匹配分，普通列表为空',
+  `created` BIGINT NULL COMMENT '最近一次返回列表的时间',
+  `accepted` BIGINT NULL COMMENT '接单归因时间，未转化为空',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_impressions_userId_orderId_round_source` (`userId`, `orderId`, `round`, `source`),
+  CONSTRAINT `fk_impressions_orderId` FOREIGN KEY (`orderId`) REFERENCES `orders` (`id`),
+  CONSTRAINT `fk_impressions_userId` FOREIGN KEY (`userId`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin COMMENT='列表曝光与接单归因';</pre></details></section><section id="images"><small>推荐与文件　扩展表</small><h2>图片元数据　<code>images</code></h2><div class="scroll"><table><thead><tr><th>字段</th><th>类型</th><th>约束</th><th>默认值</th><th>外键目标</th><th>业务含义与输入规则</th></tr></thead><tbody><tr><td><code>id</code></td><td>INT</td><td>主键</td><td><code>自增</code></td><td>—</td><td>记录编号</td></tr><tr><td><code>owner</code></td><td>INT</td><td>非空</td><td><code>—</code></td><td><a href="#users">users.id</a></td><td>上传用户编号</td></tr><tr><td><code>mime</code></td><td>VARCHAR(30)</td><td>非空</td><td><code>—</code></td><td>—</td><td>图片媒体类型，JPEG 或 PNG</td></tr><tr><td><code>bytes</code></td><td>MEDIUMBLOB</td><td>非空</td><td><code>—</code></td><td>—</td><td>MySQL 保存原始图片，SQLite 磁盘库分离后保存空字节串</td></tr><tr><td><code>created</code></td><td>BIGINT</td><td>非空</td><td><code>—</code></td><td>—</td><td>创建时间</td></tr></tbody></table></div><p>引用本表的字段　<a href="#users">users.avatar</a>　<a href="#attachments">attachments.image</a>　<a href="#messages">messages.image</a>　<a href="#complaints">complaints.image</a>　<a href="#applications">applications.image</a>　<a href="#image_files">image_files.id</a></p><details><summary>建表语句及检查约束</summary><pre>CREATE TABLE IF NOT EXISTS `images` (
+  `id` INT NOT NULL AUTO_INCREMENT COMMENT '记录编号',
+  `owner` INT NOT NULL COMMENT '上传用户编号',
+  `mime` VARCHAR(30) NOT NULL COMMENT '图片媒体类型，JPEG 或 PNG',
+  `bytes` MEDIUMBLOB NOT NULL COMMENT '内存库与备份保存图片字节，已分离的磁盘库保存空字节串',
+  `created` BIGINT NOT NULL COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  CONSTRAINT `fk_images_owner` FOREIGN KEY (`owner`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin COMMENT='图片元数据';</pre></details></section><section id="image_files"><small>推荐与文件　扩展表</small><h2>私有图片定位　<code>image_files</code></h2><div class="scroll"><table><thead><tr><th>字段</th><th>类型</th><th>约束</th><th>默认值</th><th>外键目标</th><th>业务含义与输入规则</th></tr></thead><tbody><tr><td><code>id</code></td><td>INT</td><td>主键</td><td><code>—</code></td><td><a href="#images">images.id</a></td><td>对应的图片编号</td></tr><tr><td><code>file</code></td><td>VARCHAR(64)</td><td>非空</td><td><code>—</code></td><td>—</td><td>服务端生成的随机私有文件名</td></tr></tbody></table></div><h3>索引与唯一约束</h3><ul><li><code>UNIQUE KEY `uq_image_files_file` (`file`)</code></li></ul><details><summary>建表语句及检查约束</summary><pre>CREATE TABLE IF NOT EXISTS `image_files` (
+  `id` INT NOT NULL COMMENT '对应的图片编号',
+  `file` VARCHAR(64) NOT NULL COMMENT '服务端生成的随机私有文件名',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_image_files_file` (`file`),
+  CONSTRAINT `fk_image_files_id` FOREIGN KEY (`id`) REFERENCES `images` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin COMMENT='私有图片定位';</pre></details></section>
+<section id="api"><small>HTTP　/　JSON</small><h2>后端接口目录</h2>
+<p>带编号的路径用 :id 表示。用户和管理员使用独立身份，已登录指两种身份均可访问。公开接口仍受服务环境限制。接口实现模块位于 server 目录。</p>
+<input id="endpoint" type="search" placeholder="搜索方法、路径、角色或模块">
+<div class="scroll"><table><thead><tr><th>方法</th><th>路径</th><th>身份</th><th>模块</th></tr></thead><tbody><tr><td>GET</td><td><code>/api/config</code></td><td>公开</td><td>app.mjs</td></tr><tr><td>POST</td><td><code>/api/auth/wechat-login</code></td><td>公开</td><td>users.mjs</td></tr><tr><td>POST</td><td><code>/api/auth/demo</code></td><td>公开</td><td>users.mjs</td></tr><tr><td>POST</td><td><code>/api/admin/auth/login</code></td><td>公开</td><td>users.mjs</td></tr><tr><td>POST</td><td><code>/api/auth/logout</code></td><td>已登录</td><td>users.mjs</td></tr><tr><td>GET</td><td><code>/api/users/me</code></td><td>用户</td><td>users.mjs</td></tr><tr><td>PUT</td><td><code>/api/users/me</code></td><td>用户</td><td>users.mjs</td></tr><tr><td>GET</td><td><code>/api/categories</code></td><td>用户</td><td>users.mjs</td></tr><tr><td>GET</td><td><code>/api/users/me/addresses</code></td><td>用户</td><td>users.mjs</td></tr><tr><td>POST</td><td><code>/api/users/me/addresses</code></td><td>用户</td><td>users.mjs</td></tr><tr><td>PUT</td><td><code>/api/users/me/addresses/:id</code></td><td>用户</td><td>users.mjs</td></tr><tr><td>DELETE</td><td><code>/api/users/me/addresses/:id</code></td><td>用户</td><td>users.mjs</td></tr><tr><td>PUT</td><td><code>/api/users/me/addresses/:id/default</code></td><td>用户</td><td>users.mjs</td></tr><tr><td>POST</td><td><code>/api/files/images</code></td><td>用户</td><td>users.mjs</td></tr><tr><td>GET</td><td><code>/api/files/images/:id</code></td><td>已登录</td><td>users.mjs</td></tr><tr><td>GET</td><td><code>/api/users/me/notifications</code></td><td>用户</td><td>users.mjs</td></tr><tr><td>GET</td><td><code>/api/users/me/notifications/unread-count</code></td><td>用户</td><td>users.mjs</td></tr><tr><td>PUT</td><td><code>/api/users/me/notifications/:id/read</code></td><td>用户</td><td>users.mjs</td></tr><tr><td>GET</td><td><code>/api/users/me/income/summary</code></td><td>用户</td><td>users.mjs</td></tr><tr><td>GET</td><td><code>/api/users/me/income/records</code></td><td>用户</td><td>users.mjs</td></tr><tr><td>GET</td><td><code>/api/users/me/income/records/:id</code></td><td>用户</td><td>users.mjs</td></tr><tr><td>GET</td><td><code>/api/announcements</code></td><td>用户</td><td>users.mjs</td></tr><tr><td>GET</td><td><code>/api/announcements/:id</code></td><td>用户</td><td>users.mjs</td></tr><tr><td>GET</td><td><code>/api/orders</code></td><td>用户</td><td>orders.mjs</td></tr><tr><td>GET</td><td><code>/api/orders/recommendations</code></td><td>用户</td><td>orders.mjs</td></tr><tr><td>GET</td><td><code>/api/orders/mine/published</code></td><td>用户</td><td>orders.mjs</td></tr><tr><td>GET</td><td><code>/api/orders/mine/accepted</code></td><td>用户</td><td>orders.mjs</td></tr><tr><td>POST</td><td><code>/api/orders</code></td><td>用户</td><td>orders.mjs</td></tr><tr><td>GET</td><td><code>/api/orders/:id</code></td><td>用户</td><td>orders.mjs</td></tr><tr><td>POST</td><td><code>/api/orders/:id/accept</code></td><td>用户</td><td>orders.mjs</td></tr><tr><td>POST</td><td><code>/api/orders/:id/cancel</code></td><td>用户</td><td>orders.mjs</td></tr><tr><td>POST</td><td><code>/api/orders/:id/start</code></td><td>用户</td><td>orders.mjs</td></tr><tr><td>POST</td><td><code>/api/orders/:id/submit-completion</code></td><td>用户</td><td>orders.mjs</td></tr><tr><td>POST</td><td><code>/api/orders/:id/confirm-completion</code></td><td>用户</td><td>orders.mjs</td></tr><tr><td>POST</td><td><code>/api/orders/:id/evaluations</code></td><td>用户</td><td>orders.mjs</td></tr><tr><td>GET</td><td><code>/api/orders/:id/timeline</code></td><td>用户</td><td>orders.mjs</td></tr><tr><td>GET</td><td><code>/api/orders/:id/attachments</code></td><td>用户</td><td>orders.mjs</td></tr><tr><td>POST</td><td><code>/api/orders/:id/attachments</code></td><td>用户</td><td>orders.mjs</td></tr><tr><td>POST</td><td><code>/api/orders/:id/attachments/remove</code></td><td>用户</td><td>orders.mjs</td></tr><tr><td>GET</td><td><code>/api/orders/:id/messages</code></td><td>用户</td><td>orders.mjs</td></tr><tr><td>POST</td><td><code>/api/orders/:id/messages</code></td><td>用户</td><td>orders.mjs</td></tr><tr><td>POST</td><td><code>/api/orders/:id/complaints</code></td><td>用户</td><td>orders.mjs</td></tr><tr><td>GET</td><td><code>/api/complaints/mine</code></td><td>用户</td><td>orders.mjs</td></tr><tr><td>GET</td><td><code>/api/admin/dashboard</code></td><td>管理员</td><td>admin.mjs</td></tr><tr><td>GET</td><td><code>/api/admin/reconciliation</code></td><td>管理员</td><td>admin.mjs</td></tr><tr><td>GET</td><td><code>/api/admin/statistics/orders/trend</code></td><td>管理员</td><td>admin.mjs</td></tr><tr><td>GET</td><td><code>/api/admin/statistics/orders/category</code></td><td>管理员</td><td>admin.mjs</td></tr><tr><td>GET</td><td><code>/api/admin/statistics/orders/status</code></td><td>管理员</td><td>admin.mjs</td></tr><tr><td>GET</td><td><code>/api/admin/statistics/users/trend</code></td><td>管理员</td><td>admin.mjs</td></tr><tr><td>GET</td><td><code>/api/admin/statistics/runners/ranking</code></td><td>管理员</td><td>admin.mjs</td></tr><tr><td>GET</td><td><code>/api/admin/statistics/orders/rates</code></td><td>管理员</td><td>admin.mjs</td></tr><tr><td>GET</td><td><code>/api/admin/users</code></td><td>管理员</td><td>admin.mjs</td></tr><tr><td>GET</td><td><code>/api/admin/users/:id</code></td><td>管理员</td><td>admin.mjs</td></tr><tr><td>PUT</td><td><code>/api/admin/users/:id/status</code></td><td>管理员</td><td>admin.mjs</td></tr><tr><td>GET</td><td><code>/api/admin/categories</code></td><td>管理员</td><td>admin.mjs</td></tr><tr><td>POST</td><td><code>/api/admin/categories</code></td><td>管理员</td><td>admin.mjs</td></tr><tr><td>PUT</td><td><code>/api/admin/categories/:id</code></td><td>管理员</td><td>admin.mjs</td></tr><tr><td>PUT</td><td><code>/api/admin/categories/:id/status</code></td><td>管理员</td><td>admin.mjs</td></tr><tr><td>GET</td><td><code>/api/admin/orders</code></td><td>管理员</td><td>admin.mjs</td></tr><tr><td>GET</td><td><code>/api/admin/orders/:id</code></td><td>管理员</td><td>admin.mjs</td></tr><tr><td>POST</td><td><code>/api/admin/orders/:id/handle</code></td><td>管理员</td><td>admin.mjs</td></tr><tr><td>PUT</td><td><code>/api/admin/orders/:id/evaluation</code></td><td>管理员</td><td>admin.mjs</td></tr><tr><td>POST</td><td><code>/api/admin/orders/:id/review</code></td><td>管理员</td><td>admin.mjs</td></tr><tr><td>GET</td><td><code>/api/admin/complaints</code></td><td>管理员</td><td>admin.mjs</td></tr><tr><td>GET</td><td><code>/api/admin/complaints/:id</code></td><td>管理员</td><td>admin.mjs</td></tr><tr><td>PUT</td><td><code>/api/admin/complaints/:id/status</code></td><td>管理员</td><td>admin.mjs</td></tr><tr><td>GET</td><td><code>/api/admin/announcements</code></td><td>管理员</td><td>admin.mjs</td></tr><tr><td>GET</td><td><code>/api/admin/announcements/:id</code></td><td>管理员</td><td>admin.mjs</td></tr><tr><td>POST</td><td><code>/api/admin/announcements</code></td><td>管理员</td><td>admin.mjs</td></tr><tr><td>PUT</td><td><code>/api/admin/announcements/:id</code></td><td>管理员</td><td>admin.mjs</td></tr><tr><td>PUT</td><td><code>/api/admin/announcements/:id/publish</code></td><td>管理员</td><td>admin.mjs</td></tr><tr><td>PUT</td><td><code>/api/admin/announcements/:id/offline</code></td><td>管理员</td><td>admin.mjs</td></tr><tr><td>GET</td><td><code>/api/admin/audit</code></td><td>管理员</td><td>admin.mjs</td></tr><tr><td>GET</td><td><code>/api/runner</code></td><td>用户</td><td>platform.mjs</td></tr><tr><td>POST</td><td><code>/api/runner</code></td><td>用户</td><td>platform.mjs</td></tr><tr><td>GET</td><td><code>/api/preferences</code></td><td>用户</td><td>platform.mjs</td></tr><tr><td>PUT</td><td><code>/api/preferences</code></td><td>用户</td><td>platform.mjs</td></tr><tr><td>GET</td><td><code>/api/credits</code></td><td>用户</td><td>platform.mjs</td></tr><tr><td>POST</td><td><code>/api/credits/:id/appeal</code></td><td>用户</td><td>platform.mjs</td></tr><tr><td>GET</td><td><code>/api/admin/applications</code></td><td>管理员</td><td>platform.mjs</td></tr><tr><td>POST</td><td><code>/api/admin/applications/:id/view</code></td><td>管理员</td><td>platform.mjs</td></tr><tr><td>PUT</td><td><code>/api/admin/applications/:id</code></td><td>管理员</td><td>platform.mjs</td></tr><tr><td>GET</td><td><code>/api/admin/credits</code></td><td>管理员</td><td>platform.mjs</td></tr><tr><td>GET</td><td><code>/api/admin/appeals</code></td><td>管理员</td><td>platform.mjs</td></tr><tr><td>PUT</td><td><code>/api/admin/appeals/:id</code></td><td>管理员</td><td>platform.mjs</td></tr><tr><td>POST</td><td><code>/api/admin/penalties/:id</code></td><td>管理员</td><td>platform.mjs</td></tr><tr><td>GET</td><td><code>/api/admin/alerts</code></td><td>管理员</td><td>platform.mjs</td></tr><tr><td>GET</td><td><code>/api/admin/evaluations</code></td><td>管理员</td><td>platform.mjs</td></tr><tr><td>GET</td><td><code>/api/admin/settings</code></td><td>管理员</td><td>platform.mjs</td></tr><tr><td>PUT</td><td><code>/api/admin/settings</code></td><td>管理员</td><td>platform.mjs</td></tr><tr><td>GET</td><td><code>/api/admin/experiment</code></td><td>管理员</td><td>platform.mjs</td></tr><tr><td>POST</td><td><code>/api/admin/password</code></td><td>管理员</td><td>platform.mjs</td></tr><tr><td>POST</td><td><code>/api/admin/backup</code></td><td>管理员</td><td>platform.mjs</td></tr><tr><td>POST</td><td><code>/api/admin/export</code></td><td>管理员</td><td>platform.mjs</td></tr></tbody></table></div></section>
+</main>
+<script>
+const all=[...document.querySelectorAll('main section small')].map(n=>n.parentElement).filter(n=>n.id!=='api'&&n.id!=='overview')
+const select=document.getElementById('find'),results=document.getElementById('results')
+function findTables(){
+ const q=select.value.trim().toLowerCase()
+ results.replaceChildren()
+ for(const section of all){
+   if(q&&!section.textContent.toLowerCase().includes(q))continue
+   const link=document.createElement('a')
+   link.href='#'+section.id
+   link.textContent=section.querySelector('h2').firstChild.textContent.trim()
+   results.append(link)
+ }
+ if(!results.children.length)results.textContent='没有匹配的数据表'
+}
+select.oninput=findTables
+findTables()
+document.getElementById('endpoint').oninput=function(){
+ const q=this.value.trim().toLowerCase()
+ for(const tr of document.querySelectorAll('#api tbody tr'))tr.hidden=!tr.textContent.toLowerCase().includes(q)
+}
+function mark(){
+ for(const link of document.querySelectorAll('aside a'))link.classList.toggle('current',link.hash===(location.hash||'#overview'))
+}
+window.onhashchange=mark
+mark()
+</script>
+</html>

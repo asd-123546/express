@@ -1,0 +1,10 @@
+<view class="wrap">
+<view class="error" wx:if="{{error}}" bindtap="refresh">{{error}} · 点击重试</view>
+<view class="card" wx:if="{{selected}}">
+<text class="tag">{{selected.label}}</text>
+<view class="title gap">{{selected.title}}</view>
+<view class="hint">{{selected.source}} · {{selected.time}}</view>
+<view class="pre divider">{{selected.content}}</view>
+<view class="hint">有效期　{{selected.expiry}}</view>
+</view>
+</view>

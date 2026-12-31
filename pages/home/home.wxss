@@ -1,0 +1,4 @@
+.greeting { margin-bottom: 26rpx; }
+.greeting .mini { border-radius: 40rpx; background: #e2f1e7; color: #096449; }
+.greeting .muted { margin-top: 5rpx; gap: 8rpx; }
+.ticket .way { margin-bottom: 8rpx; }
