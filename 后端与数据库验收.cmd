@@ -1,9 +1,9 @@
 @echo off
 cd /d "%~dp0"
 chcp 65001 >nul
-node tests/persistence.mjs
+call scripts\campus.cmd test
 if errorlevel 1 goto failed
-if exist "data\demo.sqlite" node database/inspect.mjs
+call scripts\campus.cmd check
 if errorlevel 1 goto failed
 echo PASS
 pause

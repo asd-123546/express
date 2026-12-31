@@ -1,4 +1,4 @@
-const {api,order,page}=require('../../utils/lib')
+const {api,badge,order,page}=require('../../utils/lib')
 
 // 首页素材随代码包提供，不要求用户先登录或先开启本机服务。
 const categories=[
@@ -25,18 +25,17 @@ Page(page('home',{
   async load(seq){
     if(!wx.getStorageSync('token')){
       this.setData(guest)
+      badge(0)
       return
     }
-    const [user,available,count,news,list,mine,taken]=await Promise.all([
-      '/users/me','/categories','/users/me/notifications/unread-count',
-      '/announcements?pageSize=5','/orders/recommendations?pageSize=3',
-      '/orders/mine/published?active=1&pageSize=2','/orders/mine/accepted?active=1&pageSize=2'
-    ].map(path=>api(path)))
+    const home=await api('/home')
     if(seq!==this.seq)return
+    const {user,categories,unread,notices,list,active}=home
+    badge(unread)
     this.setData({
-      notices:news.records,active:mine.records.concat(taken.records).map(order),guest:false,user,categories:available,unread:count.count,
-      notice:news.records[0]||null,records:list.records.map(order),
-      empty:user.phone?'暂时没有可接订单':'补充个人手机号后即可查看推荐'
+      notices,active:active.map(order),guest:false,user,categories,unread,
+      notice:notices[0]||null,records:list.records.map(order),
+      empty:list.blockedReason||(user.phone?'暂时没有可接订单':'补充个人手机号后即可查看推荐')
     })
   }
 }))

@@ -13,7 +13,7 @@ Page(page('hall',{
     const res=await api('/orders'+(rec?'/recommendations':'')+'?'+query({pageNum,categoryId,keyword,sort,area,urgent:urgent?1:0}))
     if(seq!==this.seq)return
     this.savePage(res,order)
-    this.setData({areas:['全部区域'].concat(res.areas),fallback:!!res.fallback,empty:rec?'暂无匹配订单，请查看最新发布或完善个人资料':'暂时没有符合条件的订单'})
+    this.setData({areas:['全部区域'].concat(res.areas),fallback:!!res.fallback,empty:res.blockedReason||(rec?'暂无匹配订单，请查看最新发布或完善个人资料':'暂时没有符合条件的订单')})
   },
   expand(e){
     const id=e.currentTarget.dataset.id

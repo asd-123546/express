@@ -13,12 +13,12 @@ function resume(){
   if(tabPages.includes(next.split('?')[0]))return nav(next)
   return wx.redirectTo({url:'/pages/'+next.split('?')[0]+'/'+next})
 }
-async function badge(){
+async function badge(known){
   const seq=++badgeSequence
   if(!wx.setTabBarBadge)return
   const token=wx.getStorageSync('token')
   try{
-    const n=token?(await api('/users/me/notifications/unread-count')).count:0
+    const n=token?(typeof known==='number'?known:(await api('/users/me/notifications/unread-count')).count):0
     if(seq!==badgeSequence||token!==wx.getStorageSync('token'))return
     if(n)wx.setTabBarBadge({index:3,text:n>99?'99+':String(n),fail:()=>{}})
     else wx.removeTabBarBadge({index:3,fail:()=>{}})
@@ -64,7 +64,7 @@ function api(path,method='GET',data){
         nav('login',true)
       }
       reject(Object.assign(Error(body.message||'请求失败，请重试'),{status:res.statusCode}))
-    },fail(){reject(Error(baseURL.includes('127.0.0.1')?'请启动项目中的 demo.cmd 后重试':'连接失败，请检查服务地址或网络'))}
+    },fail(){reject(Error(baseURL.includes('127.0.0.1')?'请检查 MySQL 配置，启动 demo.cmd 后重试':'连接失败，请检查服务地址或网络'))}
   }))
 }
 const post=(url,data)=>api(url,'POST',data||{})
@@ -124,7 +124,7 @@ function page(name,options){
         intent=name+(query(this.params)?'?'+query(this.params):'')
         return wx.reLaunch({url:'/pages/login/login'})
       }
-      if(tabPages.includes(name))badge()
+      if(tabPages.includes(name)&&name!=='home')badge()
       if(tabPages.includes(name)||options.tick)this.ticker=setInterval(()=>{
         if(!this.visible||this.busy||this.data.loading)return
         if(tabPages.includes(name))badge().then(n=>{if(name==='home'&&this.visible&&typeof n==='number'&&n!==this.data.unread)this.setData({unread:n})})

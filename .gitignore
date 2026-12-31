@@ -7,11 +7,13 @@ backups/
 project.private.config.json
 .qa/
 node_modules/
+backend/target/
+.idea/
+*.iml
 *.log
 *.docx
 *.zip
 .env.*
-!.env.example
 !.env.mysql.example
 *.pem
 *.key

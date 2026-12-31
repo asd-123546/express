@@ -11,7 +11,7 @@ const types={PICKUP:'取件凭证',DELIVERY:'交付凭证',OTHER:'其他说明'}
 const nav={dashboard:'运营概览',users:'用户管理',applications:'跑腿员审核',credits:'信用记录',appeals:'信用申诉',orders:'订单管理',alerts:'超时订单',complaints:'投诉处理',evaluations:'评价管理',categories:'分类管理',announcements:'校园公告',experiment:'推荐分析',settings:'系统设置',reconciliation:'数据库核验',audit:'操作日志'}
 const captions={reconciliation:'比对订单、时间线、凭证、账单和评价',applications:'核验学生身份，查看材料会写入日志',credits:'信用变更记录与原因',appeals:'核实申诉并返还误扣分值',alerts:'按订单轮次查看提醒，可进入详情核实进度',evaluations:'核实用户反馈并管理评价展示',experiment:'比较两种列表的曝光和接单情况',settings:'管理接单规则、报表、备份和密码',dashboard:'按创建日期查看订单与新增用户，排行按接单时间统计',users:'查看账号状态与关联订单',orders:'查询履约进度，核实并处理异常订单',categories:'维护发布入口，修改不会影响历史订单',complaints:'核对沟通记录和证据，跟进反馈进度',announcements:'管理校园通知、活动和服务调整',audit:'追溯管理员的关键操作与查阅记录'}
 const brand='<div class="brand"><i class="mark">禾</i><div>青禾校园跑腿<small>管理工作台</small></div></div>'
-let token=sessionStorage.getItem('adminToken'),demo=false,section='dashboard',filters={},pageNum=1,rows=[],cats={},timer,busy=false,revision=0
+let token=sessionStorage.getItem('adminToken'),demo=false,database='未确认数据库',section='dashboard',filters={},pageNum=1,rows=[],cats={},timer,busy=false,revision=0
 const esc=x=>String(x??'').replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]))
 const time=t=>t?new Date(t+28800000).toISOString().slice(0,16).replace('T',' '):'—'
 const date=t=>time(t).slice(0,10)
@@ -47,7 +47,7 @@ function logout(){
   app.innerHTML=`<div class="login"><form data-form="login">${brand}<h1>管理员登录</h1><p class="muted">请使用平台管理账号登录</p>
   <label>账号<input name="username" autocomplete="username" placeholder="管理员账号" required></label>
   <label>密码<input type="password" name="password" autocomplete="current-password" placeholder="请输入密码" required></label>
-  <button>登录工作台</button>${demo?'<p style="margin-top:16px" class="muted">本机演示账号 admin，初始密码见 data/demo-admin.txt，修改后请使用新密码。</p>':''}</form></div>`
+  <button>登录工作台</button>${demo?'<p style="margin-top:16px" class="muted">本机演示 · '+database+'<br>账号 admin，初始密码见 data/demo-admin.txt，修改后请使用新密码。</p>':''}</form></div>`
 }
 async function api(path,method='GET',data){
   const url=path==='/auth/logout'||path.startsWith('/files/')?'/api'+path:'/api/admin'+path
@@ -63,7 +63,7 @@ function shell(){
   app.innerHTML=`<aside>${brand}<nav>${Object.entries(nav).map(([key,label],i)=>
     (i===1?'<small>成员管理</small>':i===5?'<small>订单与售后</small>':i===9?'<small>平台运营</small>':'')+`<a href="#${key}" class="${section===key?'active':''}">${icon(({applications:'done',credits:'orders',appeals:'complaints',alerts:'time',evaluations:'done',experiment:'dashboard',settings:'categories',reconciliation:'orders'})[key]||key)}${label}</a>`).join('')}</nav>
     <div class="person"><div class="face">管</div><div><b>admin</b><small>平台管理员</small></div></div></aside>
-    <main><div class="bar"><div class="row">管理工作台　/　<b>${nav[section]}</b></div><div class="row">${demo?'<span><i class="dot"></i>本机演示</span><a target="_blank" rel="noopener" href="/">打开用户端 ↗</a>':''}${btn('退出登录','logout')}</div></div>
+    <main><div class="bar"><div class="row">管理工作台　/　<b>${nav[section]}</b></div><div class="row">${demo?'<span><i class="dot"></i>本机演示 · '+database+'</span><a target="_blank" rel="noopener" href="/">打开用户端 ↗</a>':''}${btn('退出登录','logout')}</div></div>
     <div class="content"><div class="heading between"><div><h1>${nav[section]}</h1><p>${captions[section]}</p></div><div id="tools" class="tools"></div></div>
     <div id="body">加载中…</div></div></main>`
 }
@@ -297,4 +297,7 @@ document.addEventListener('click',e=>{
 })
 document.addEventListener('submit',e=>{e.preventDefault();run(()=>submit(e.target))})
 window.addEventListener('hashchange',navigate)
-fetch('/api/config').then(r=>r.json()).then(r=>{demo=r.data.demo}).finally(navigate)
+fetch('/api/config').then(r=>r.json()).then(r=>{
+  demo=r.data.demo
+  if(r.data.database==='mysql')database='MySQL'
+}).finally(navigate)

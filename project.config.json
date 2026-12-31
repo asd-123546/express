@@ -39,6 +39,10 @@
       },
       {
         "type": "folder",
+        "value": "backend"
+      },
+      {
+        "type": "folder",
         "value": "data"
       },
       {
@@ -67,19 +71,11 @@
       },
       {
         "type": "folder",
-        "value": "mini"
-      },
-      {
-        "type": "folder",
         "value": "preview"
       },
       {
         "type": "folder",
         "value": "scripts"
-      },
-      {
-        "type": "folder",
-        "value": "server"
       },
       {
         "type": "folder",
@@ -92,10 +88,6 @@
       {
         "type": "file",
         "value": ".env"
-      },
-      {
-        "type": "file",
-        "value": ".env.example"
       },
       {
         "type": "file",
@@ -128,18 +120,6 @@
       {
         "type": "suffix",
         "value": ".docx"
-      },
-      {
-        "type": "suffix",
-        "value": ".sqlite"
-      },
-      {
-        "type": "suffix",
-        "value": ".sqlite-shm"
-      },
-      {
-        "type": "suffix",
-        "value": ".sqlite-wal"
       },
       {
         "type": "suffix",

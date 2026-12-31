@@ -1,19 +1,19 @@
 import assert from 'node:assert/strict'
-import {once} from 'node:events'
-import {DatabaseSync} from 'node:sqlite'
-import {mkdtempSync,existsSync} from 'node:fs'
+import {existsSync} from 'node:fs'
 import {join} from 'node:path'
-import {tmpdir} from 'node:os'
-import {random} from '../server/core.mjs'
-import {application} from '../server/app.mjs'
-import {sweep} from '../server/policy.mjs'
-const root=mkdtempSync(join(tmpdir(),'qinghe-regression-')),file=join(root,'demo.sqlite')
-const password=random(),config={file,password,demo:true,quiet:true,backupDir:root}
-const {server,db}=await application(config)
-server.listen(0,'127.0.0.1')
-await once(server,'listening')
+import {random} from './fixture.mjs'
+
+export async function regression({base,db,password,root:dir}){
+const root=join(dir,'backups')
+const waitForAlerts=async n=>{
+  for(let i=0;i<50;i++){
+    if((await db.one("SELECT COUNT(*) n FROM alerts")).n>=n)return
+    await new Promise(done=>setTimeout(done,150))
+  }
+  throw Error('定时提醒尚未生成')
+}
 const request=token=>async(path,data,status=200,method=data?'POST':'GET')=>{
-  const response=await fetch('http://127.0.0.1:'+server.address().port+'/api'+path,{
+  const response=await fetch(base+path,{
     method,headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(data)})
   const result=await response.json()
   assert.equal(response.status,status,path+' '+result.message)
@@ -26,7 +26,6 @@ const pic='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBA
 const upload=async fn=>(await fn('/files/images',{data:pic})).id
 const order=(extra={})=>({requestId:random(),categoryId:1,title:'测试快递',description:'注意轻放',pickup:'仓库',destination:'北门',
   contact:'林同学',phone:'13800000001',extra:{code:'A1234'},...extra})
-try{
   const admin=request((await anon('/admin/auth/login',{username:'admin',password})).token)
   const [a,b,c,d]=await Promise.all([1,2,3,4].map(user))
   const create=async()=>'/orders/'+(await a('/orders',order())).id
@@ -34,6 +33,7 @@ try{
   await d(p+'/accept',{},403)
   const apply={realName:'周新雨',student:'STU001',college:'测试学院',phone:'13800000004',image:await upload(d)}
   await d('/runner',apply)
+  assert.match((await d('/orders/recommendations')).blockedReason,/审核中/)
   await d('/runner',apply,409)
   await a('/files/images/'+apply.image,undefined,403)
   await a('/admin/applications',undefined,403)
@@ -76,13 +76,14 @@ try{
   await put(a,addr+'/'+loc.id,{...loc,detail:'新地址'})
   await a('/orders',order({destinationId:loc.id,destinationVersion:loc.updated}),409)
   const q=await create(),qid=Number(q.split('/').pop())
-  db.run('UPDATE orders SET expected=? WHERE id IN (?,?)',Date.now()-1,qid,id)
+  await db.run('UPDATE orders SET expected=? WHERE id IN (?,?)',Date.now()-1,qid,id)
+  await waitForAlerts(1)
   assert.equal((await a(q)).status,'EXPIRED')
   await b(q+'/accept',{},409)
   assert.equal((await admin('/admin'+q)).status,'EXPIRED')
   const alert=(await admin('/admin/alerts')).records[0]
   assert.equal(alert.orderId,id)
-  await sweep(db,Date.now())
+  await new Promise(done=>setTimeout(done,650))
   assert.equal((await admin('/admin/alerts')).total,1)
   const balance=(await c('/users/me')).balance
   await admin('/admin/penalties/'+alert.id,{rule:'LATE',reason:'核实有责'})
@@ -90,7 +91,8 @@ try{
   assert.equal((await c('/users/me')).balance,balance-5)
   await c(p+'/submit-completion',{})
   await c(p+'/attachments/remove',{round:2,id:removed.id},409)
-  db.run('UPDATE orders SET updated=? WHERE id=?',Date.now()-90000000,id)
+  await db.run('UPDATE orders SET updated=? WHERE id=?',Date.now()-90000000,id)
+  await waitForAlerts(2)
   assert.equal((await a(p)).status,'WAIT_CONFIRM')
   assert.equal((await admin('/admin/alerts')).total,2)
   await a(p+'/confirm-completion',{})
@@ -104,6 +106,9 @@ try{
   assert.equal((await c('/users/me')).balance,balance-25)
   const suspended=await create()
   await c(suspended+'/accept',{},403)
+  const blocked=await c('/orders/recommendations')
+  assert.equal(blocked.total,0)
+  assert.match(blocked.blockedReason,/信用分/)
   console.log('PASS 地址版本、过期、超时去重、待确认保留、投诉扣分、冲回与停接')
   await put(b,'/preferences',{categoryId:1,campus:'主校区',area:'北区'})
   const s=await admin('/admin/settings')
@@ -124,15 +129,11 @@ try{
   console.log('PASS 偏好、权重、接单上限、曝光归因、三类导出脱敏')
   const {name}=await admin('/admin/backup',{})
   assert(existsSync(join(root,name)))
-  const copy=new DatabaseSync(join(root,name))
-  assert.equal(copy.prepare('SELECT count(*) n FROM image_files').get().n,0)
-  assert(copy.prepare('SELECT length(bytes) n FROM images WHERE id=?').get(apply.image).n>0)
-  copy.close()
-  assert.equal(db.one('SELECT length(bytes) n FROM images WHERE id=?',apply.image).n,0)
+  assert((await db.one('SELECT length(bytes) n FROM images WHERE id=?',apply.image)).n>0)
   const next=random()
   await admin('/admin/password',{current:password,next})
   await admin('/admin/settings',undefined,401)
   await anon('/admin/auth/login',{username:'admin',password:next})
-  assert.deepEqual(db.all('pragma foreign_key_check'),[])
-  console.log('PASS 私有文件与完整备份、改密注销、外键一致性')
-}finally{server.close()}
+  assert.equal((await db.one('SELECT @@foreign_key_checks enabled')).enabled,1)
+  console.log('PASS 私有图片、备份、改密注销和外键约束开启')
+}

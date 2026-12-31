@@ -6,7 +6,7 @@ import {spawn,execFileSync} from 'node:child_process'
 import {once} from 'node:events'
 import {createServer} from 'node:net'
 import {setTimeout as delay} from 'node:timers/promises'
-import {random} from '../server/core.mjs'
+import {random} from './fixture.mjs'
 import mysql from 'mysql2/promise'
 import assert from 'node:assert/strict'
 
@@ -28,6 +28,8 @@ try{
     'CREATE DATABASE qinghe_test CHARACTER SET utf8mb4;',
     "CREATE USER 'qinghe_test'@'127.0.0.1' IDENTIFIED BY '"+opts.password+"';",
     "GRANT ALL ON qinghe_test.* TO 'qinghe_test'@'127.0.0.1';",
+    "GRANT ALL ON qinghe_demo.* TO 'qinghe_test'@'127.0.0.1';",
+    "GRANT ALL ON qinghe_regression.* TO 'qinghe_test'@'127.0.0.1';",
     "GRANT ALL ON qinghe_restore.* TO 'qinghe_test'@'127.0.0.1';",
     "GRANT SHUTDOWN ON *.* TO 'qinghe_test'@'127.0.0.1';"
   ].join('\n')+'\n',{mode:0o600})
@@ -53,14 +55,22 @@ try{
   assert.equal(info.n,27)
   assert.equal(info.fks,49)
   await conn.query(readFileSync(new URL('../database/mysql/03-check.sql',import.meta.url),'utf8'))
-  if(!process.argv.includes('--ddl-only')){
-    const {acceptance}=await import('./acceptance.mjs')
-    await acceptance({mysql:opts,backupDir:tmp.path})
-    const {mysqlChecks}=await import('./mysql-checks.mjs')
-    await mysqlChecks(opts,tmp.path,conn)
+  const backup=process.argv.find(a=>a.startsWith('--verify-backup='))
+  if(backup){
+    const sql=readFileSync(backup.slice('--verify-backup='.length),'utf8')
+    assert(sql.trim().endsWith('COMMIT;'))
+    await conn.query(sql)
+    const [orders]=await conn.query(readFileSync(new URL('../database/mysql/02-order-check.sql',import.meta.url),'utf8'))
+    assert.equal(orders.filter(o=>o.issue).length,0)
+    const [[counts]]=await conn.query("SELECT (SELECT COUNT(*) FROM users) users_total,(SELECT COUNT(*) FROM income WHERE status='VALID') bills,(SELECT COUNT(*) FROM attachments) proofs,(SELECT COUNT(*) FROM evaluations) ratings,(SELECT COUNT(*) FROM sessions) sessions")
+    assert.equal(counts.sessions,0)
+    console.log('RESTORE_OK',orders.length,'orders',counts)
+  }else if(!process.argv.includes('--ddl-only')){
+    const {javaChecks}=await import('./java.mjs')
+    await javaChecks({opts,conn,schema,lab})
   }
 }catch(e){
-  console.error('MySQL 测试失败',e.code||e.name,e.sqlMessage||e.message.slice(0,240))
+  console.error('MySQL 测试失败',e.code||e.name,e.sqlMessage?'数据库操作失败':e.message.slice(0,240))
   if(!conn){
     try{console.error(readFileSync(log,'utf8').split('\n').filter(x=>x&&!/password|IDENTIFIED|qinghe_test'@|init.sql:/i.test(x)).slice(-12).join('\n'))}catch{}
   }

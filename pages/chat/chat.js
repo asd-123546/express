@@ -1,9 +1,34 @@
 const {api,post,page,fmt,upload,tip}=require('../../utils/lib')
+const {baseURL}=require('../../utils/config')
 Page(page('chat',{
   data:{content:'',open:false,invalid:false,empty:'还没有消息，发一句问候吧'},
   interval:5000,
   init(p){this.path='/orders/'+p.id;this.round=p.round===undefined?null:Number(p.round)},
+  leave(){
+    const socket=this.socket
+    this.socket=null
+    if(socket)socket.close({fail:()=>{}})
+  },
+  connect(){
+    if(!wx.connectSocket||!this.visible||!this.data.open||this.socket)return
+    const token=wx.getStorageSync('token')
+    if(!token)return
+    const socket=wx.connectSocket({url:baseURL.replace(/^http/,'ws')+'/socket',
+      header:{Authorization:'Bearer '+token},complete:()=>{}})
+    if(!socket)return
+    this.socket=socket
+    socket.onMessage(e=>{
+      if(this.socket!==socket||!this.visible||token!==wx.getStorageSync('token'))return
+      let event
+      try{event=JSON.parse(e.data)}catch(_){return}
+      if(event.event==='message'&&this.path==='/orders/'+event.orderId)this.tick()
+    })
+    const reset=()=>{if(this.socket===socket)this.socket=null}
+    socket.onClose(reset)
+    socket.onError(reset)
+  },
   invalidate(){
+    this.leave()
     this.seq++
     this.setData({records:[],content:'',invalid:true,open:false,loading:false,hasMore:false})
   },
@@ -13,6 +38,10 @@ Page(page('chat',{
       if(!this.uid)this.uid=(await api('/users/me')).id
       if(this.round===null)this.round=(await api(this.path)).round
       await this.list(1,seq)
+      if(seq===this.seq){
+        if(this.data.open)this.connect()
+        else this.leave()
+      }
     }catch(e){if([403,409].includes(e.status))return this.invalidate();throw e}
   },
   async list(pageNum,seq){

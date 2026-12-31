@@ -1,18 +1,9 @@
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
-import {writeFileSync} from 'node:fs'
-import {application} from '../server/app.mjs'
-import {score} from '../server/recommend.mjs'
-import {random} from '../server/core.mjs'
+import {random} from './fixture.mjs'
 
-import {pathToFileURL} from 'node:url'
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)await acceptance()
-export async function acceptance(options={}){
-const password=random(),{server,db}=await application({file:':memory:',demo:true,password,quiet:true,...options})
-const one=(...args)=>db.read(tx=>tx.one(...args)),all=(...args)=>db.read(tx=>tx.all(...args))
-server.listen(0,'127.0.0.1')
-await once(server,'listening')
-const base='http://127.0.0.1:'+server.address().port+'/api'
+export async function acceptance({base,password,db}){
+const {one,all}=db
 const results=new Map()
 const pass=(n,description)=>{results.set(n,description);console.log('PASS',n,description)}
 let requests=0,maxMs=0
@@ -40,10 +31,14 @@ const addr='/users/me/addresses',income='/users/me/income',notes='/users/me/noti
 const findNote=async(f,fn)=>(await f(notes+'?pageSize=100')).records.find(fn)
 const deliver=async(f,path,type='DELIVERY')=>f(path+'/attachments',{type,round:(await f(path)).round,image:await upload(f)})
 const countUnread=async f=>(await f(notes+'/unread-count')).count
-try{
   const a=await login(1),b=await login(2),c=await login(3)
   const admin=api((await anon('/admin/auth/login',{username:'admin',password})).token)
   assert.equal((await a('/users/me')).id,1)
+  const home=await a('/home')
+  assert.equal(home.user.id,1)
+  assert.equal(home.categories.length,3)
+  assert.equal(home.list.records.length,3)
+  assert(home.list.records.every(row=>row.status==='PENDING'))
   await a('/admin/dashboard',undefined,403)
   await admin('/users/me',undefined,403)
   pass(1,'本地身份登录成功，用户与管理员隔离')
@@ -52,11 +47,28 @@ try{
   await expired('/users/me',undefined,401)
   await anon('/orders',undefined,401)
   pass(2,'注销后和匿名访问均返回 401')
-  const data=order(),p=await create(a,data),id=Number(p.split('/').pop())
+  const data=order(1,{pickup:'北门驿站 302室',destination:'松园公寓2栋603'}),p=await create(a,data),id=Number(p.split('/').pop())
   assert.equal((await a(p)).status,'PENDING')
   await a('/orders',data,409)
   const publicOrder=await b(p)
   assert(!publicOrder.extra.code&&!publicOrder.phone)
+  assert.equal(publicOrder.pickup,'北门驿站')
+  assert.equal(publicOrder.destination,'松园公寓2栋')
+  assert.equal((await a(p)).destination,data.destination)
+  // 模拟升级前已保存的明细摘要，不应被访客读到。
+  await db.run('UPDATE orders SET pickupBrief=?,destinationBrief=? WHERE id=?',data.pickup,data.destination,id)
+  const hallRow=(await b('/orders')).records.find(x=>x.id===id)
+  const recRow=(await b('/orders/recommendations')).records.find(x=>x.id===id)
+  for(const row of [await b(p),hallRow,recRow]){
+    assert.equal(row.pickup,'北门驿站')
+    assert.equal(row.destination,'松园公寓2栋')
+  }
+  const adminPhone='138****0001'
+  assert.equal((await admin('/admin/users?id=1')).records[0].phone,adminPhone)
+  assert.equal((await admin('/admin/users/1')).phone,adminPhone)
+  assert.equal((await admin('/admin'+p)).people.find(x=>x.id===1).phone,adminPhone)
+  assert.equal((await admin('/admin/export',{type:'users'})).rows.find(x=>x[0]===1)[2],adminPhone)
+  console.log('PASS 公开地址摘要、旧订单房号隔离、后台列表/详情/参与人及导出手机号')
   await a('/orders',order(1,{description:'取件码 test-053'}),400)
   await a('/orders',order(1,{title:'电话 13800000001'}),400)
   pass(3,'快递待接单，重复提交被拦截，访客无取件码和电话')
@@ -78,6 +90,7 @@ try{
   const [runner,other,rid]=race[0]===200?[b,c,2]:[c,b,3]
   assert.equal((await a(p)).runnerId,rid)
   assert.equal((await runner(p)).extra.code,'test-053')
+  assert.equal((await runner(p)).destination,data.destination)
   pass(7,'承接人绑定成功且可见取件码')
   pass(9,'两个账号并发竞争仅一个 200，另一个 409')
   await other(p+'/start',{},403)
@@ -104,7 +117,19 @@ try{
   pass(25,'图片文件与凭证列表均拦截越权，拒绝非图片')
   const read=await countUnread(runner)
   const senderCount=await countUnread(a)
-  await a(p+'/messages',{content:'请放门口'})
+  {
+    const token=sessions.find(s=>s.user.id===rid).token
+    const socket=new WebSocket(base.replace(/^http/,'ws')+'/socket',{headers:{Authorization:'Bearer '+token}})
+    const wait=event=>once(socket,event,{signal:AbortSignal.timeout(5000)})
+    try{
+      await wait('open')
+      const delivered=wait('message')
+      await a(p+'/messages',{content:'请放门口'})
+      const [event]=await delivered
+      assert.deepEqual(JSON.parse(event.data),{event:'message',orderId:id})
+      console.log('PASS WebSocket 仅推送订单更新，正文仍按当前轮次授权读取')
+    }finally{socket.close()}
+  }
   assert.equal(await countUnread(runner),read+1)
   assert.equal(await countUnread(a),senderCount)
   pass(34,'新消息只通知对方')
@@ -189,7 +214,16 @@ try{
   pass(31,'地址增改删、唯一默认及所有权通过')
   assert.equal((await a(snap)).pickup,'南门一楼')
   pass(32,'删除或修改地址不影响订单快照')
+  const settings=await admin('/admin/settings')
+  await put(admin,'/admin/settings',{...settings,cap:1})
   await b(snap+'/accept',{})
+  assert.equal((await b(snap)).pickup,'南门一楼')
+  const capped=await b('/orders/recommendations')
+  assert.equal(capped.total,0)
+  assert.match(capped.blockedReason,/最多/)
+  assert((await b('/orders')).total>0)
+  await put(admin,'/admin/settings',settings)
+  assert((await b('/orders/recommendations')).total>0)
   await b(snap+'/messages',{content:'私密消息'})
   await deliver(b,snap)
   await b(snap+'/cancel',{reason:'临时有课'})
@@ -230,22 +264,45 @@ try{
   await put(admin,'/admin'+ap+'/offline',{})
   await b(ap,undefined,404)
   assert(!(await a('/announcements')).records.some(x=>x.id===aid))
+  {
+    const first=await Promise.all(Array.from({length:8},()=>anon('/auth/demo',{account:4})))
+    assert.equal(new Set(first.map(item=>item.user.id)).size,1)
+    assert.equal((await one("SELECT COUNT(*) n FROM users WHERE openid='demo:4'")).n,1)
+    console.log('PASS 同一新用户并发首次登录 8 次，仅创建 1 个账号')
+  }
+  const newcomer=await login(4)
+  const restricted=await newcomer('/orders/recommendations')
+  assert.equal(restricted.total,0)
+  assert.match(restricted.blockedReason,/认证/)
+  assert.equal((await one("SELECT count(*) n FROM impressions WHERE userId=4 AND source='recommend'")).n,0)
+  assert((await newcomer('/orders')).total>0)
+  const notice=await findNote(a,n=>n.announcementId===aid)
+  await put(a,notes+'/'+notice.id+'/read',{})
+  const retitled={...draft,title:'更新后的校园通知'}
+  await put(admin,'/admin'+ap,retitled)
+  await put(admin,'/admin'+ap+'/publish',{})
+  for(const user of [a,newcomer]){
+    const rows=(await user(notes+'?group=announcement')).records.filter(n=>n.announcementId===aid)
+    assert.equal(rows.length,1)
+    assert.equal(rows[0].content,retitled.title)
+    assert.equal(rows[0].readAt,null)
+  }
+  await put(a,notes+'/'+notice.id+'/read',{})
+  assert((await findNote(a,n=>n.announcementId===aid)).readAt)
+  console.log('PASS 未认证与满单不推荐、资格恢复、公告重发更新未读并覆盖新增用户')
   const future=(await admin(ann,{...draft,publishAt:Date.now()+86400000})).id
   await put(admin,ann+'/'+future+'/publish',{})
   await a('/announcements/'+future,undefined,404)
   assert(!await findNote(a,n=>n.announcementId===future))
   pass(40,'下线、定时未到公告链接不可见，未提前通知')
-  const now=Date.now(),profile={campus:'主校区',area:'南区',counts:{1:4,2:2},max:4,active:1,average:500}
-  const model={categoryId:2,created:now-600000,expected:now+2400000,campus:'主校区',area:'南区',reward:500}
-  const scored=score(model,profile,now)
-  assert.equal(scored.score,80)
-  assert.deepEqual(scored.factors,{region:100,preference:50,time:70,reward:100,fresh:85})
-  for(const [minutes,points] of [[61,90],[60,70],[30,70],[15,50],[5,20],[2,0]])assert.equal(score({...model,expected:now+minutes*60000},profile,now).factors.time,points)
+  // 固定分值和时间边界由 BusinessRulesTest 校验 Java 实现。
+  const now=Date.now()
   const rec=(await b('/orders/recommendations')).records
   assert(rec.length>1&&rec.every((x,i)=>x.reasons.length&&(!i||x.score<=rec[i-1].score)))
-  pass(41,'固定样例 80 分，检查分项、时间边界、理由和降序')
+  assert(rec.every(x=>x.parts.length===5&&Math.abs(x.parts.reduce((sum,p)=>sum+p.value,0)-x.score)<0.04))
+  pass(41,'推荐分项、得分、理由和降序')
   const stale=await create(a,order())
-  await db.transaction(tx=>tx.run('UPDATE orders SET expected=? WHERE id=?',now-1,Number(stale.split('/').pop())))
+  await db.run('UPDATE orders SET expected=? WHERE id=?',now-1,Number(stale.split('/').pop()))
   await b(stale+'/accept',{},409)
   const candidates=(await b('/orders/recommendations')).records.map(x=>x.id).sort()
   assert.deepEqual(candidates,(await all("SELECT id FROM orders WHERE status='PENDING' AND publisherId<>2 AND (expected IS NULL OR expected>?)",Date.now())).map(x=>x.id).sort())
@@ -260,14 +317,5 @@ try{
   assert.equal((await a('/orders')).total,0)
   pass(43,'无候选返回空分页，大厅可正常查询')
   assert.equal(results.size,43)
-  if(options.mysql){console.log('MySQL 43/43 passed');return}
-  assert.deepEqual(db.all('PRAGMA foreign_key_check'),[])
-  const version=db.one('SELECT sqlite_version() v').v
-  const lines=['# 接口验收执行记录','',new Date().toISOString()+' · Node '+process.version+' · SQLite '+version+' · '+process.platform,
-    '', '执行 `node tests/acceptance.mjs`。使用临时内存数据库、本机 HTTP 与三名演示用户。每次从固定场景初始化，测试结束即释放。包含 '+requests+' 次封装请求和 2 次并发请求。封装请求中最长耗时 '+Math.ceil(maxMs)+' ms，仅反映此次本机运行。','',
-    '编号对应需求第 12.2 节。脚本中的断言给出预期值和步骤。结果仅覆盖后端接口及算法，微信身份使用演示替身，不含微信客户端、真实授权和页面验收。','',
-    '|编号|自动断言结果|观察到的行为|','|---|---|---|',...[...results].sort((a,b)=>a[0]-b[0]).map(([n,text])=>'|TC-'+String(n).padStart(2,'0')+'|通过|'+text+'|')]
-  writeFileSync('docs/测试记录.md',lines.join('\n')+'\n')
-  console.log('43/43 passed')
-}finally{await new Promise(resolve=>server.close(resolve))}
+  console.log('MySQL 43/43 passed',requests,'requests, max',Math.ceil(maxMs),'ms')
 }

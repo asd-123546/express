@@ -43,7 +43,7 @@ async function platformAction(name,id,x){
  }
  if(name==='backup'&&confirm('备份数据库和私有图片到服务端 backups 目录？')){
    const result=await post('/backup')
-   dialog('备份已校验',dl({'服务端文件':'backups/'+result.name}))
+   dialog('备份已生成',dl({'服务端文件':'backups/'+result.name,'恢复验证':'请在独立空库恢复并运行订单核验，不要覆盖当前库。'}))
  }
 }
 function settingsPanel(data){
@@ -52,7 +52,7 @@ function settingsPanel(data){
  form('settings',Object.entries(labels).map(([key,label])=>field(label,key,data[key],'number')).join(''),'保存参数')+
  '</section><section class="panel padded"><h2>报表导出</h2><p>用户按注册日期、订单按发布日期、账单按完成日期筛选。留空导出全部。</p>'+
  form('export','<label class="wide">报表'+select('type',{users:'用户（手机号脱敏）',orders:'订单',income:'账单'})+'</label>'+field('开始日期','from','','date',false)+field('结束日期','to','','date',false),'导出 Excel')+
- '<h2>数据备份</h2><p>包含认证材料、订单和图片。MySQL 模式会生成 SQL 备份。仅保存在服务端，请限制目录访问。</p>'+btn('生成完整备份','backup','','soft')+
+ '<h2>数据备份</h2><p>包含认证材料、订单和图片。SQL 备份不包含登录会话。仅保存在服务端，请限制目录访问。</p>'+btn('生成完整备份','backup','','soft')+
  '</section><section class="panel padded"><h2>修改管理密码</h2><p>修改后全部管理会话退出，请用新密码登录。</p>'+
  form('password',field('当前密码','current','','password')+field('新密码（至少 10 位）','next','','password')+field('确认新密码','confirm','','password'),'修改密码')+'</section></div>'
 }

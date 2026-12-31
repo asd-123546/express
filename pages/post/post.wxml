@@ -44,6 +44,7 @@
 <view class="h2">取送路线</view>
 <text class="link" data-page="address" bindtap="go">管理地址</text>
 </view>
+<view class="hint">接单前仅展示区域和公共地点。房号请填在详细地点中，勿写入标题、说明或区域。</view>
 <view class="error" wx:if="{{changed}}">已同步修改后的常用地址，请核对地点和联系人。</view>
 <view class="between gap">
 <text class="bold">取件或购买地点</text>

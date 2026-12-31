@@ -1,24 +1,24 @@
 {
   "name": "qinghe-campus",
   "private": true,
-  "version": "1.3.0",
+  "version": "2.0.0",
   "engines": {
     "node": ">=24"
   },
   "scripts": {
-    "start": "node server/main.mjs",
-    "demo": "node server/main.mjs --demo",
-    "test": "node tests/acceptance.mjs && node tests/integration.mjs && node tests/regression.mjs && node tests/pages.mjs && node tests/persistence.mjs",
-    "db:check": "node database/inspect.mjs",
-    "db:design": "node database/design.mjs && node database/design.mjs --mysql",
-    "test:persistence": "node tests/persistence.mjs",
-    "test:browser": "node tests/browser.mjs",
-    "backup": "node scripts/backup.mjs",
-    "demo:mysql": "node server/main.mjs --demo --mysql",
-    "start:mysql": "node server/main.mjs --mysql",
-    "test:mysql": "node tests/mysql.mjs"
+    "start": "scripts\\campus.cmd start",
+    "demo": "scripts\\campus.cmd demo",
+    "build": "scripts\\campus.cmd build",
+    "test": "scripts\\campus.cmd test",
+    "db:check": "scripts\\campus.cmd check",
+    "db:design": "node database/design.mjs",
+    "test:browser": "scripts\\campus.cmd test",
+    "backup": "scripts\\campus.cmd backup",
+    "demo:mysql": "npm run demo",
+    "start:mysql": "npm start",
+    "test:mysql": "scripts\\campus.cmd test"
   },
-  "dependencies": {
+  "devDependencies": {
     "mysql2": "3.27.0"
   }
 }

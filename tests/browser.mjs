@@ -1,21 +1,20 @@
 import {spawn} from 'node:child_process'
-import {writeFileSync,readFileSync,existsSync,mkdirSync,mkdtempSync} from 'node:fs'
+import {writeFileSync,readFileSync,existsSync,mkdirSync,mkdtempDisposableSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
-import {random} from '../server/core.mjs'
 import {once} from 'node:events'
-import {application} from '../server/app.mjs'
 import assert from 'node:assert/strict'
-const password=random()
+export async function browser(service){
+const {password,db}=service
 const executable=[process.env.CHROME_PATH,'C:/Program Files/Google/Chrome/Application/chrome.exe','C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe','/usr/bin/chromium','/usr/bin/google-chrome'].find(x=>x&&existsSync(x))
 assert(executable,'请设置 CHROME_PATH 为浏览器可执行文件路径')
 mkdirSync('.qa',{recursive:true})
-const {server,db}=await application({demo:true,password,file:':memory:'})
-server.listen(0,'127.0.0.1')
-await once(server,'listening')
-const base='http://127.0.0.1:'+server.address().port
-const profile=mkdtempSync(join(tmpdir(),'qinghe-ui-'))
+const base=service.base.slice(0,-4)
+const {one}=db
+const temp=mkdtempDisposableSync(join(tmpdir(),'qinghe-ui-'))
+const profile=temp.path
 const chrome=spawn(executable,['--headless=new','--no-first-run','--disable-gpu','--no-default-browser-check','--remote-debugging-port=0','--user-data-dir='+profile,'--window-size=1360,960','about:blank'],{windowsHide:true,stdio:'ignore'})
+const closed=once(chrome,'close')
 const sleep=t=>new Promise(r=>setTimeout(r,t))
 const errors=[]
 let socket
@@ -133,7 +132,7 @@ try{
       await check('交付凭证')
       await js("{const caseForm=document.querySelector('[data-form=case]');caseForm.elements.status.value='RESOLVED';caseForm.elements.result.value='记录已核实';caseForm.requestSubmit()}")
       await sleep(320)
-      assert.equal(db.one('SELECT status FROM complaints').status,'RESOLVED')
+      assert.equal((await one('SELECT status FROM complaints')).status,'RESOLVED')
     }
     if(t==='校园公告'){
       await click('新建公告')
@@ -142,7 +141,7 @@ try{
       await check('浏览器联调公告')
       await js("document.querySelector('button[data-action=publish]').click()")
       await sleep(350)
-      assert.equal(db.one("SELECT status FROM announcements WHERE title='浏览器联调公告'").status,'PUBLISHED')
+      assert.equal((await one("SELECT status FROM announcements WHERE title='浏览器联调公告'")).status,'PUBLISHED')
     }
   }
   for(const [section,label] of Object.entries({applications:'核验材料',alerts:'提醒时间',credits:'余额',appeals:'申诉说明',evaluations:'评价内容',experiment:'接单表现',settings:'生成完整备份',reconciliation:'核验结果'})){
@@ -150,7 +149,7 @@ try{
     await sleep(300)
     await check(label)
     if(section==='reconciliation'){
-      await check('SQLite')
+      await check('MySQL')
       await check('一致')
       await shot('reconciliation')
     }
@@ -159,7 +158,7 @@ try{
       await check('TEST2026')
       await js("const verdict=document.querySelector('[data-form=verify]');verdict.elements.reason.value='测试核实';verdict.requestSubmit()")
       await sleep(350)
-      assert.equal(db.one('SELECT status FROM applications WHERE userId=4').status,'APPROVED')
+      assert.equal((await one("SELECT status FROM applications WHERE student='TEST2026' ORDER BY id DESC LIMIT 1")).status,'APPROVED')
     }
     if(section==='settings'){await js("document.querySelector('#toast').hidden=true");await shot('settings')}
   }
@@ -179,6 +178,10 @@ try{
  await send('Browser.close')
 }finally{
  socket?.close()
- chrome.kill()
- server.close()
+ if(chrome.exitCode===null)chrome.kill()
+ await closed
+ for(let i=0;i<10;i++){
+   try{temp.remove();break}catch(e){if(i===9)throw e;await sleep(300)}
+ }
+}
 }

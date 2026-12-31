@@ -6,8 +6,10 @@ Page(page('login',{
       await api('/users/me')
       return resume()
     }
+    this.setData({ready:false})
     const config=await api('/config')
-    this.setData({demo:config.demo,ready:true})
+    if(config.backend!=='spring-boot'||config.database!=='mysql')throw Error('服务配置不匹配，请核对连接地址')
+    this.setData({demo:config.demo,ready:true,database:'MySQL'})
   },
   login(e){return this.run(async()=>{
     const account=e.currentTarget.dataset.account
