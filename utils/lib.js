@@ -1,4 +1,4 @@
-const {baseURL}=require('./config')
+const {baseURL,connectionHint}=require('./config')
 const states={PENDING:'待接单',ACCEPTED:'已接单',IN_PROGRESS:'进行中',WAIT_CONFIRM:'待确认',COMPLETED:'已完成',CANCELLED:'已取消',EXPIRED:'已过期'}
 const proofs={PICKUP:'取件凭证',DELIVERY:'交付凭证',OTHER:'其他说明'}
 const roles={USER:'发布者',RUNNER:'跑腿员',ADMIN:'管理员',SYSTEM:'系统'}
@@ -15,11 +15,11 @@ function resume(){
 }
 async function badge(known){
   const seq=++badgeSequence
-  if(!wx.setTabBarBadge)return
   const token=wx.getStorageSync('token')
   try{
     const n=token?(typeof known==='number'?known:(await api('/users/me/notifications/unread-count')).count):0
     if(seq!==badgeSequence||token!==wx.getStorageSync('token'))return
+    if(!wx.setTabBarBadge)return n
     if(n)wx.setTabBarBadge({index:3,text:n>99?'99+':String(n),fail:()=>{}})
     else wx.removeTabBarBadge({index:3,fail:()=>{}})
     return n
@@ -51,6 +51,7 @@ function nav(destination,reset=false){
 }
 const tip=title=>wx.showToast({title,icon:'none',duration:2200})
 function api(path,method='GET',data){
+  if(!baseURL)return Promise.reject(Error('请使用为正式服务构建的小程序版本'))
   const session=wx.getStorageSync('token')||''
   return new Promise((resolve,reject)=>wx.request({
     url:baseURL+path,method,data,timeout: path==='/config' ? 3500 : 15000,
@@ -63,8 +64,8 @@ function api(path,method='GET',data){
         wx.removeStorageSync('token')
         nav('login',true)
       }
-      reject(Object.assign(Error(body.message||'请求失败，请重试'),{status:res.statusCode}))
-    },fail(){reject(Error(baseURL.includes('127.0.0.1')?'请检查 MySQL 配置，启动 demo.cmd 后重试':'连接失败，请检查服务地址或网络'))}
+      reject(Object.assign(Error(body.message||'请求失败，请重试'),{status:res.statusCode,data:body.data}))
+    },fail(){reject(Error(connectionHint||'连接失败，请检查服务地址或网络'))}
   }))
 }
 const post=(url,data)=>api(url,'POST',data||{})
@@ -87,7 +88,10 @@ function confirm(title,content=''){
   return new Promise(resolve=>wx.showModal({title,content,confirmColor:'#087955',success:r=>resolve(r.confirm),fail:()=>resolve(false)}))
 }
 const query=obj=>Object.keys(obj).filter(k=>obj[k]!==''&&obj[k]!=null).map(k=>k+'='+encodeURIComponent(obj[k])).join('&')
-function upload(){
+async function upload(){
+  if(wx.requirePrivacyAuthorize)await new Promise((resolve,reject)=>wx.requirePrivacyAuthorize({
+    success:resolve,fail:()=>reject(Error('未同意隐私指引，未选择或上传图片'))
+  }))
   return new Promise((resolve,reject)=>{
     wx.chooseMedia({count:1,mediaType:['image'],sizeType:['compressed'],sourceType:['album','camera'],
       success:r=>{
@@ -96,7 +100,7 @@ function upload(){
         wx.getFileSystemManager().readFile({filePath:file.tempFilePath,encoding:'base64',
           success:result=>post('/files/images',{data:result.data}).then(x=>resolve(x.id),reject),
           fail:()=>reject(Error('读取图片失败'))})
-      },fail:()=>resolve(null)})
+      },fail:e=>/cancel/i.test(e.errMsg||'')?resolve(null):reject(Error('无法选择图片，请检查相机或相册权限'))})
   })
 }
 async function imageSource(id,slot='preview'){
@@ -124,10 +128,10 @@ function page(name,options){
         intent=name+(query(this.params)?'?'+query(this.params):'')
         return wx.reLaunch({url:'/pages/login/login'})
       }
-      if(tabPages.includes(name)&&name!=='home')badge()
+      if(tabPages.includes(name)&&name!=='home'&&name!=='news')badge()
       if(tabPages.includes(name)||options.tick)this.ticker=setInterval(()=>{
         if(!this.visible||this.busy||this.data.loading)return
-        if(tabPages.includes(name))badge().then(n=>{if(name==='home'&&this.visible&&typeof n==='number'&&n!==this.data.unread)this.setData({unread:n})})
+        if(tabPages.includes(name)&&name!=='news')badge().then(n=>{if(name==='home'&&this.visible&&typeof n==='number'&&n!==this.data.unread)this.setData({unread:n})})
         if(options.tick)options.tick.call(this)
       },options.interval||15000)
       if(pending && pending.key===name){
@@ -151,6 +155,11 @@ function page(name,options){
       this.setData({busy:true})
       try{await fn()}catch(e){tip(e.message)}
       finally{this.busy=false;this.setData({busy:false})}
+    },
+    privacy(){
+      const unavailable=()=>tip('请在微信小程序设置中查看隐私保护指引')
+      if(!wx.openPrivacyContract)return unavailable()
+      wx.openPrivacyContract({fail:unavailable})
     },
     go(e){
       const d=e.currentTarget.dataset

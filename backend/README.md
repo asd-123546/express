@@ -21,10 +21,14 @@
 
 ## IDEA 调试
 
-1. 打开 [pom.xml](pom.xml) 作为 Maven 工程，选择 JDK 25，等待依赖导入完成。
-2. 运行 [CampusApplication](src/main/java/com/qinghe/campus/CampusApplication.java)，程序参数填 `--demo`。工作目录可设为仓库根目录或 backend 目录。存在同端口服务时可加 `--server.port=8788` 单独调试，微信小程序仍访问 8787。
+1. 在 IDEA 打开 `backend` 目录，作为 Maven 工程加载 [pom.xml](pom.xml)，使用 JDK 25。保留父目录中的 `.env.mysql`、数据库脚本和前端资源。
+2. 在右上角选择 [青禾后端 MySQL](.run/Qinghe.run.xml)，点击绿色运行按钮。配置已指定启动类 [CampusApplication](src/main/java/com/qinghe/campus/CampusApplication.java) 和参数 `--demo --server.port=8787`，自动读取父目录的 `.env.mysql`，默认连接 `qinghe_demo`。IDEA 自动生成的同名主类配置可能没有 `--demo`，会进入正式模式。日常启动只用“青禾后端 MySQL”，无需再双击 `demo.cmd`。要释放 8787 端口，点击该运行项的红色停止按钮。
 3. 打开 [配置接口](http://127.0.0.1:8787/api/config)，检查 `backend=spring-boot`、`database=mysql`、`demo=true`。浏览器提供 [管理端](http://127.0.0.1:8787/admin/)、[演示端](http://127.0.0.1:8787/) 和 [Swagger UI](http://127.0.0.1:8787/swagger-ui.html)。演示管理员为 admin，初始密码保存在本机 `data/demo-admin.txt`，已有管理员不会重置。
 4. 微信开发者工具导入包含 app.json 的仓库根目录，普通编译后重新登录。浏览器预览读取构建时打包的小程序资源，微信开发者工具直接读取源码。
+
+## 正式部署
+
+在根目录运行 `npm run build:release` 或在 backend 运行 `mvn -Prelease package`。正式 JAR 位于 `target/release/campus.jar`，不含预览资源和演示 SQL。首次部署请准备独立的正式库、服务端微信凭据和初始管理员密码。参见[部署与上线检查](../docs/微信小程序部署与上线检查.md)和 [Nginx 模板](deploy/nginx.conf.example)。
 
 ## 业务结构
 

@@ -1,10 +1,10 @@
-param([string]$DevTools = $env:WECHAT_DEVTOOLS)
+param([string]$DevTools = $env:WECHAT_DEVTOOLS, [string]$ProjectRoot = (Join-Path $PSScriptRoot '..'))
 $ErrorActionPreference = 'Stop'
 if (-not $DevTools) {
   throw 'Specify -DevTools with the root path of WeChat DevTools.'
 }
 $bin = Join-Path $DevTools 'code\package.nw\node_modules\wcc-exec'
-Push-Location (Join-Path $PSScriptRoot '..')
+Push-Location -LiteralPath $ProjectRoot
 try {
   $project = Get-Content -LiteralPath project.config.json -Encoding UTF8 -Raw | ConvertFrom-Json
   if ($project.miniprogramRoot -notin @('','./')) { throw 'Expected the project root to contain app.json' }

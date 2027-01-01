@@ -100,8 +100,13 @@ class Errors {
         else if(e instanceof org.springframework.web.servlet.resource.NoResourceFoundException ||e instanceof org.springframework.web.servlet.NoHandlerFoundException){status=404;message="资源不存在";}
         else if(e instanceof org.springframework.web.ErrorResponse err){status=err.getStatusCode().value();message="请检查请求格式";}
         else if(e instanceof org.springframework.beans.TypeMismatchException || e instanceof org.springframework.http.converter.HttpMessageNotReadableException){status=400;message="请求格式有误";}
+        if(status==403&&request.getServletPath().startsWith("/api/orders/")){
+            var actor=SecurityContextHolder.getContext().getAuthentication();
+            log.warn("订单访问被拒绝 account={} method={} route={}",actor==null?"unknown":actor.getName(),
+                    request.getMethod(),request.getAttribute(org.springframework.web.servlet.HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE));
+        }
         if(status>=500)log.error("{} {} {} {}",request.getMethod(),request.getRequestURI(),e.getClass().getSimpleName(),
                 Arrays.stream(e.getStackTrace()).filter(x->x.getClassName().startsWith("com.qinghe")).limit(3).toList());
-        return ResponseEntity.status(status).body(response(status,message,null));
+        return ResponseEntity.status(status).body(response(status,message,e instanceof Failure f?f.data:null));
     }
 }

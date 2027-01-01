@@ -6,13 +6,16 @@
 <view class="hint">取快递、带好物、送物品</view>
 </view>
 <view class="card" wx:if="{{ready}}">
+<!-- DEMO-BEGIN -->
 <view wx:if="{{demo}}">
 <view class="h2">选择演示身份</view>
 <view class="hint">当前连接 · {{database}}</view>
 <view class="hint">前三位已认证，周新雨可演示申请和审核。</view>
 <button wx:for="{{accounts}}" wx:key="*this" class="gap {{index?'light':''}}" data-account="{{index+1}}" bindtap="login" disabled="{{busy}}">{{item}}　进入校园</button>
 </view>
+<!-- DEMO-END -->
 <button wx:if="{{!demo}}" bindtap="login" disabled="{{busy}}">微信登录</button>
+<view wx:if="{{!demo}}" class="center gap link" bindtap="privacy">查看小程序隐私保护指引</view>
 </view>
 <view wx:if="{{loading}}" class="center muted">正在连接校园服务…</view>
 <button wx:if="{{error}}" class="light gap" bindtap="refresh">重新连接</button>

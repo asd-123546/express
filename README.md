@@ -30,16 +30,17 @@
 
 ## 微信身份和正式环境
 
-1. 另建正式库 `qinghe_campus` 并执行 [建表 SQL](database/mysql/01-schema.sql)。在 `.env.mysql` 中设置正式库连接信息、至少 10 位的独立初始密码 `ADMIN_PASSWORD`，以及配套的 `WX_APP_ID` 和 `WX_APP_SECRET`。密码只用于首次创建管理员，后续修改环境变量不会重置数据库中的密码。
-2. 核对 `project.config.json` 的 `appid`，把 `utils/config.js` 的 `baseURL` 改为可由手机访问的 HTTPS 服务地址，保留尾部 `/api`。在小程序后台配置对应的 request 和 socket 合法域名，将项目及私有配置中的 `urlCheck` 设为 true。密钥只留在服务端。手机上的 127.0.0.1 指向手机自身。
-3. 在服务端运行 `java -jar backend/target/campus.jar`。默认绑定本机 8787，部署时可由 HTTPS 反向代理转发，请允许至少 5 MB 的请求体。若与本机演示同时运行，另设 `PORT` 并同步调整访问地址。后台使用同一服务的 `/admin/`。
-4. 正式库 `qinghe_campus` 与演示库 `qinghe_demo` 独立。正式模式关闭模拟登录和浏览器小程序预览，无预置业务数据。首次微信登录后到“我的 → 编辑”补充手机号和校区，即可发单。接单前需要提交校园证明并通过后台审核。
+按[微信小程序部署与上线检查](docs/微信小程序部署与上线检查.md)操作。IDEA 本机调试继续用 [青禾后端 MySQL](backend/.run/Qinghe.run.xml)，保留现有 `qinghe_demo` 和根目录本地配置。
+
+1. 运行 `npm run build:release` 生成 `backend/target/release/campus.jar`。在服务器建立独立的 `qinghe_campus`，按 [正式环境模板](backend/deploy/.env.mysql.example) 配置微信登录和数据库连接，使用 HTTPS 代理。
+2. 有正式域名后，在开发机设置 `WX_PUBLIC_ORIGIN` 与 `WX_APP_ID`。用 `npm run wechat:check` 检查配置，执行 `npm run wechat:build -- --online` 验证后端并生成独立项目。正式上传只导入命令输出的新目录。根目录保留给开发环境。
+3. 首次真实登录后到“我的 → 编辑”补充手机号和校区。接单前需要提交校园证明并通过后台审核。
 
 微信开发者工具模拟器已验证五栏首页显示。真实微信授权、公网环境与手机验收仍需按[实机检查表](docs/演示与验收.md)执行。浏览器预览仅用于本地演示。
 
 ## 验证
 
-[本次 Spring Boot 联调记录](docs/SpringBoot联调记录.md) 包含原库核对、页面请求与测试范围。验收单独构建到 `backend/target/acceptance/`，可在演示服务运行时执行。
+[V1.2 需求复核与修复记录](docs/V1.2需求复核与修复.md) 对照原始需求，列出缺陷、修复、43 条测试记录与待验项。[Spring Boot 联调记录](docs/SpringBoot联调记录.md) 包含原库核对、页面请求与测试范围。验收单独构建到 `backend/target/acceptance/`，可在演示服务运行时执行。
 
 ```powershell
 npm.cmd test

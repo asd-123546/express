@@ -1,7 +1,7 @@
 <view class="wrap">
 <view class="hint center" wx:if="{{loading && !records.length}}">正在加载…</view>
 <view class="error" wx:if="{{error}}" bindtap="refresh">{{error}} · 点击重试</view>
-<view wx:if="{{!error}}">
+<view>
 <view class="segments">
 <view class="segment {{!ann?'active':''}}" data-key="ann" data-value="{{false}}" bindtap="change">通知 ({{count}})</view>
 <view class="segment {{ann?'active':''}}" data-key="ann" data-value="{{true}}" bindtap="change">校园公告</view>
@@ -24,8 +24,14 @@
 </picker>
 <text class="link" bindtap="clearDate">重置</text>
 </view>
-<view class="gap">
 </view>
+<button wx:if="{{newer && !ann}}" class="light gap" bindtap="showLatest">通知有变化，点击更新列表</button>
+<view wx:if="{{selected}}" class="card gap">
+  <view class="between"><text class="accent bold">通知详情 · {{selected.label}}</text><text class="link" bindtap="closeNote">收起</text></view>
+  <view class="h2 gap">{{selected.title}}</view>
+  <view class="pre">{{selected.content}}</view>
+  <view class="hint">{{selected.time}} · 已读</view>
+  <button wx:if="{{selected.target}}" class="light gap" bindtap="go" data-page="{{selected.target}}">{{selected.complaintId?'查看处理进度':(selected.announcementId?'查看公告':'查看关联详情')}}</button>
 </view>
 <view wx:for="{{records}}" wx:key="id" class="card" data-index="{{index}}" bindtap="open">
 <view class="row">
@@ -35,7 +41,7 @@
 <text class="bold">{{item.title}}</text>
 </view>
 <view class="gap small" wx:if="{{!ann}}">{{item.content}}</view>
-<view class="hint">{{item.time}}</view>
+<view class="hint">{{item.time}}{{ann?(item.expireAt?' · 限时公告':' · 长期有效'):(item.readAt?' · 已读':' · 未读')}}</view>
 </view>
 <button wx:if="{{hasMore}}" class="weak" bindtap="more" disabled="{{busy}}">加载更多</button>
 <view wx:if="{{!loading && !error && !records.length}}" class="empty">{{empty || '暂时没有记录'}}</view>

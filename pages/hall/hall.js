@@ -1,7 +1,13 @@
 const {api,order,page,query}=require('../../utils/lib')
 Page(page('hall',{
-  data:{expanded:null,rec:false,categories:[],categoryId:'',keyword:'',sort:'',sorts:['最新发布','最早发布','报酬最高','即将截止'],sortIndex:0,areas:['全部区域'],area:'',urgent:false},
+  data:{expanded:null,rec:false,categories:[],categoryId:'',keyword:'',appliedKeyword:'',sort:'',sorts:['最新发布','最早发布','报酬最高','即将截止'],sortIndex:0,areas:['全部区域'],area:'',urgent:false},
   init(p){this.setData({rec:p.rec==='1'})},
+  search(e){
+    const value=e&&e.detail&&typeof e.detail.value==='string'?e.detail.value:this.data.keyword
+    const keyword=value.trim()
+    this.setData({keyword,appliedKeyword:keyword,records:[],pageNum:1,hasMore:false,total:0,expanded:null})
+    return this.refresh()
+  },
   async load(seq){
     const categories=await api('/categories')
     if(this.seq!==seq)return
@@ -9,7 +15,7 @@ Page(page('hall',{
     await this.list(1,seq)
   },
   async list(pageNum,seq){
-    const {rec,categoryId,keyword,sort,area,urgent}=this.data
+    const {rec,categoryId,appliedKeyword:keyword,sort,area,urgent}=this.data
     const res=await api('/orders'+(rec?'/recommendations':'')+'?'+query({pageNum,categoryId,keyword,sort,area,urgent:urgent?1:0}))
     if(seq!==this.seq)return
     this.savePage(res,order)

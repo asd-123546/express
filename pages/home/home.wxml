@@ -41,9 +41,10 @@
 <view class="between divider" wx:for="{{active}}" wx:key="id" data-page="detail?id={{item.id}}" bindtap="go"><text class="clip grow">{{item.title}}</text><text class="link">{{item.state}} ›</text></view>
 </view>
 <view class="between section">
-    <view class="title">{{guest?'任务示例':'为你推荐'}}</view>
-    <text class="link" data-page="hall?rec=1" bindtap="go">{{guest?'登录查看大厅':'全部推荐'}}　›</text>
+    <view class="title">{{guest?'任务示例':(fallback?'最新发布':'为你推荐')}}</view>
+    <text class="link" data-page="{{fallback?'hall?rec=0':'hall?rec=1'}}" bindtap="go">{{guest?'登录查看大厅':(fallback?'查看大厅':'全部推荐')}}　›</text>
   </view>
+  <view wx:if="{{fallback}}" class="hint">推荐暂不可用，已按发布时间展示可接任务。</view>
   <view wx:for="{{records}}" wx:key="id" class="ticket" data-page="detail?id={{item.id}}" bindtap="go">
     <view class="between">
       <view class="row">

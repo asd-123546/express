@@ -29,8 +29,7 @@
 </picker>
 <text class="link" bindtap="clearDate">重置</text>
 </view>
-<view class="gap">
-</view>
+<view wx:if="{{error}}" class="hint">本次筛选没有显示明细，请核对日期或重试。</view>
 <view wx:for="{{records}}" wx:key="id" class="card" data-page="detail?id={{item.orderId}}" bindtap="go">
 <view class="between">
 <text class="bold">{{item.category}}</text>

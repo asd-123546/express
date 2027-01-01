@@ -46,11 +46,12 @@ class OrderController {
         return ok(orders.transition(uid(),id,b==null?map():b,action,false));
     }
     @GetMapping("/orders/{id}/timeline")
-    Object timeline(@PathVariable int id){orders.participant(uid(),id);return ok(orders.timeline(id));}
+    Object timeline(@PathVariable int id){var o=orders.participant(uid(),id);return ok(orders.publicTimeline(uid(),o));}
     @PostMapping("/orders/{id}/evaluations")
     Object rate(@PathVariable int id,@RequestBody Map<String,Object> b){
         var o=orders.participant(uid(),id);
         permit(uid()==num(o.get("publisherId")));state("COMPLETED".equals(o.get("status")),"完成订单后方可评价");
+        state(db.one("SELECT id FROM evaluations WHERE orderId=?",id)==null,"这笔订单已评价，请刷新查看");
         int rating=integer(b.get("rating"),1,5),runner=num(o.get("runnerId"));
         db.run("INSERT INTO evaluations(orderId,publisherId,runnerId,rating,content,created) VALUES(?,?,?,?,?,?)",
             id,uid(),runner,rating,opt(b,"content",500),System.currentTimeMillis());
@@ -118,6 +119,8 @@ class OrderController {
     Object complaint(@PathVariable int id,@RequestBody Map<String,Object> b){
         var o=orders.participant(uid(),id);
         if(b.get("round")!=null)orders.verifyRound(o,b.get("round"));
+        state(db.one("SELECT id FROM complaints WHERE orderId=? AND userId=? AND round=? AND status IN ('PENDING','PROCESSING')",
+                id,uid(),o.get("round"))==null,"本轮已有反馈在处理，请到我的投诉查看进度");
         String no=no("TS");
         Integer image=b.get("image")==null?null:ImageService.own(db,uid(),b.get("image"));
         int key=db.insert("complaints",map("no",no,"orderId",id,"round",o.get("round"),"userId",uid(),
@@ -128,5 +131,30 @@ class OrderController {
         return ok(map("id",key,"no",no));
     }
     @GetMapping("/complaints/mine")
-    Object complaints(@RequestParam Map<String,String> q){return ok(db.page(q,"SELECT * FROM complaints WHERE userId=?","id DESC",uid()));}
+    Object complaints(@RequestParam Map<String,String> q){
+        return ok(db.page(q,MY_CASES,"c.id DESC",uid()));
+    }
+    private static final String MY_CASES="""
+        SELECT c.id,c.no,c.orderId,c.type,c.description,c.image,c.status,c.result,c.created,c.handled,o.no orderNo
+        FROM complaints c JOIN orders o ON o.id=c.orderId WHERE c.userId=?
+        """;
+    @GetMapping("/complaints/mine/{id}")
+    Object progress(@PathVariable int id){
+        var row=db.get(MY_CASES+" AND c.id=?",uid(),id);
+        // 仅展示针对本人投诉的公开答复，不返回管理员信息、查阅日志或其他轮次的证据。
+        var steps=new ArrayList<Map<String,Object>>();
+        steps.add(map("status","PENDING","created",row.get("created"),"result","反馈已提交"));
+        for(var entry:db.all("""
+                SELECT created,detail FROM audit WHERE subject='complaints' AND target=?
+                AND action='处理投诉' ORDER BY id
+                """,id)){
+            String[] change=entry.get("detail").toString().split(" ",4);
+            if(change.length==4&&change[1].equals("→")&&Set.of("PROCESSING","RESOLVED","REJECTED").contains(change[2]))
+                steps.add(map("status",change[2],"created",entry.get("created"),"result",change[3]));
+        }
+        if(row.get("handled")!=null&&!Objects.equals(steps.get(steps.size()-1).get("status"),row.get("status")))
+            steps.add(map("status",row.get("status"),"created",row.get("handled"),"result",row.get("result")));
+        row.put("progress",steps);
+        return ok(row);
+    }
 }

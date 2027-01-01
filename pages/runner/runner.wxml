@@ -11,7 +11,7 @@
 <view class="label">学号</view><input value="{{student}}" data-key="student" bindinput="input" placeholder="填写学号" maxlength="32"/>
 <view class="label">院系</view><input value="{{college}}" data-key="college" bindinput="input" placeholder="填写所在院系" maxlength="60"/>
 <view class="label">联系电话</view><input type="number" value="{{phone}}" data-key="phone" bindinput="input" maxlength="11"/>
-<view class="hint">请遮挡无关信息。演示环境请使用虚构资料和示例图。</view>
+<view class="hint">材料仅用于跑腿员认证，请遮挡与认证无关的信息。<!-- DEMO-BEGIN -->演示环境请使用虚构资料和示例图。<!-- DEMO-END --></view>
 <button class="light gap" bindtap="attach" disabled="{{busy}}">{{imageId?'更换证明图片':'上传校园身份证明'}}</button>
 <view class="center link gap" wx:if="{{imageId}}" data-id="{{imageId}}" bindtap="image">预览已上传图片</view>
 <button class="gap" bindtap="submit" disabled="{{busy || loading}}">提交申请</button></view>

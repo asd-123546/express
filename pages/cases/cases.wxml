@@ -13,19 +13,28 @@
 </view>
 <button class="gap" bindtap="submit" disabled="{{busy}}">提交反馈</button>
 </view>
-<view class="section h2">我的投诉</view>
+<view class="between section"><text class="h2">{{caseId?'投诉进度':'我的投诉'}}</text>
+<text class="link" wx:if="{{caseId}}" bindtap="showAll">全部反馈 ›</text></view>
 <view class="card" wx:for="{{records}}" wx:key="id">
 <view class="between">
 <text class="bold">{{item.label}}</text>
 <text class="tag">{{item.state}}</text>
 </view>
 <view class="hint">{{item.no}} · {{item.time}}</view>
-<view>{{item.description}}</view>
+<view class="small muted">关联订单　{{item.orderNo}}</view>
+<view class="pre gap">{{item.description}}</view>
 <text class="link" wx:if="{{item.image}}" data-id="{{item.image}}" bindtap="image">查看证据</text>
-<view class="divider" wx:if="{{item.result}}">
+<view class="divider" wx:if="{{!caseId && item.result}}">
 <view class="accent">{{item.result}}</view>
 <text class="muted">{{item.when}}</text>
 </view>
+<view wx:if="{{caseId}}" class="divider">
+  <view wx:for="{{item.progress}}" wx:for-item="step" wx:key="status" class="timeline">
+    <view class="between"><text class="bold">{{step.state}}</text><text class="muted small">{{step.time}}</text></view>
+    <view class="pre gap">{{step.result}}</view>
+  </view>
+</view>
+<view wx:if="{{!caseId}}" class="link divider" data-page="cases?caseId={{item.id}}" bindtap="go">查看处理进度　›</view>
 </view>
 <button wx:if="{{hasMore}}" class="weak" bindtap="more" disabled="{{busy}}">加载更多</button>
 <view wx:if="{{!loading && !error && !records.length}}" class="empty">{{empty || '暂时没有记录'}}</view>

@@ -175,7 +175,8 @@ function orderDetail(o){
  const x=o.extra
  const facts={'订单编号':o.no,'任务标题':o.title,'分类与状态':o.category+' · '+states[o.status],'任务说明':o.description,
  '取件地点':[o.campus,o.area,o.pickup].join(' '),'送达地点':[o.destCampus,o.destArea,o.destination].join(' '),
- '任务详情':o.scene==='EXPRESS'?x.company||'快递代取':x.item+' × '+x.quantity+' '+(x.handover||x.rule||''),
+ '任务详情':o.scene==='EXPRESS'?x.company||'快递代取':x.item+' × '+x.quantity+' '+(x.handover||''),
+ ...(o.scene==='PURCHASE'?{'购物预算':x.budget==null?'未设置':yuan(x.budget),'替代要求':x.substitute?(x.rule||'可替代'):'不接受替代商品'}:{}),
  '约定报酬':yuan(o.reward),'期望送达':time(o.expected),'参与人':o.people.map(p=>(o.publisherId===p.id?'发布者':'跑腿员')+' #'+p.id+' '+p.nickname+' '+p.phone).join('\n')}
  const log=o.timeline.map(t=>`<div class="event"><b>${esc(t.title)}</b>　<small>${roles[t.role]} #${t.actor} · ${time(t.created)}</small>
  <div class="muted">${states[t.previous]||'创建'} → ${states[t.status]}</div><div class="pre">${esc(t.remark)}</div></div>`).join('')
@@ -193,7 +194,7 @@ async function detail(id){
  const x=await api('/'+section+'/'+id)
  if(section==='orders')return orderDetail(x)
  if(section==='users')return dialog('用户详情',dl({'编号':x.id,'昵称':x.nickname,'信用分':x.balance+' · '+x.grade,'认证':reviewStates[x.verification]||'未申请','手机号':x.phone,'注册时间':time(x.created),'账号状态':x.enabled?'启用':'禁用'})+btn('查看发布','published',id,'soft')+' '+btn('查看承接','accepted',id,'soft'))
- if(section==='announcements')return dialog('公告预览',dl({'标题':x.title,'类别':kinds[x.category],'置顶':x.top?'是':'否','状态':announcements[x.status],'创建人':'管理员 #'+x.adminId,'发布人':x.publisher?'管理员 #'+x.publisher:'—','发布时间':time(x.publishAt),'有效期至':time(x.expireAt),'正文':x.content}))
+ if(section==='announcements')return dialog('公告预览',dl({'标题':x.title,'类别':kinds[x.category],'置顶':x.top?'是':'否','状态':announcements[x.status],'创建人':'管理员 #'+x.adminId,'创建时间':time(x.created),'最后修改':time(x.updated),'发布人':x.publisher?'管理员 #'+x.publisher:'—','发布时间':time(x.publishAt),'有效期至':time(x.expireAt),'正文':x.content}))
  const active=['PENDING','PROCESSING'].includes(x.status)
  const next={...cases}
  delete next.PENDING
@@ -208,8 +209,13 @@ async function action(name,id){
  const x=rows.find(r=>r.id===Number(id))
  if(['verify','late','appeal','moderate','backup'].includes(name))return platformAction(name,id,x)
  switch(name){
+  case 'resetWeights':{
+    const fields=document.querySelector('form[data-form=settings]').elements
+    for(const [key,value] of Object.entries({region:30,preference:25,time:20,reward:15,fresh:10}))fields[key].value=value
+    return
+  }
   case 'close':return modal.close()
-  case 'logout':await post('/auth/logout');return logout()
+  case 'logout':try{await post('/auth/logout')}finally{logout()}return
   case 'refresh':return refresh()
   case 'month':filters=defaults(30);return refresh()
   case 'reset':filters=defaults();pageNum=1;return refresh()

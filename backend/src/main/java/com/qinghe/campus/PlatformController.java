@@ -36,7 +36,7 @@ class PlatformController {
         db.note(uid(),"VERIFY","认证已提交","审核通过后可接单",null,null);return ok(null);
     }
     @GetMapping("/preferences")
-    Object preferences(){return ok(Optional.ofNullable(db.one("SELECT * FROM preferences WHERE id=?",uid())).orElseGet(LinkedHashMap::new));}
+    Object preferences(){return ok(policy.preference(uid()));}
     @PutMapping("/preferences")
     Object prefer(@RequestBody Map<String,Object> b){
         Integer category=null;

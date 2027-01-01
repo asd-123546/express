@@ -7,13 +7,19 @@ const {one,all}=db
 const results=new Map()
 const pass=(n,description)=>{results.set(n,description);console.log('PASS',n,description)}
 let requests=0,maxMs=0
+const readMs=[],statsMs=[]
 function api(token){
   return async(path,data,status=200,method=data===undefined?'GET':'POST')=>{
     const t=performance.now()
     const response=await fetch(base+path,{method,headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(data)})
     const json=await response.json()
     requests++
-    maxMs=Math.max(maxMs,performance.now()-t)
+    const elapsed=performance.now()-t
+    maxMs=Math.max(maxMs,elapsed)
+    if(method==='GET'&&response.ok){
+      if(path.startsWith('/admin/dashboard')||path.startsWith('/admin/statistics/'))statsMs.push(elapsed)
+      else readMs.push(elapsed)
+    }
     assert.equal(response.status,status,method+' '+path+' '+json.message)
     return json.data
   }
@@ -97,11 +103,15 @@ const countUnread=async f=>(await f(notes+'/unread-count')).count
   pass(11,'第三人不能启动任务')
   const accepted=await findNote(a,n=>n.orderId===id&&n.title.includes('接单'))
   assert(accepted)
+  assert.equal((await a(notes+'/'+accepted.id)).orderId,id)
+  await other(notes+'/'+accepted.id,undefined,404)
+  await put(other,notes+'/'+accepted.id+'/read',{},404)
   pass(22,'接单后产生发布者通知')
   const before=await countUnread(a)
   await put(a,notes+'/'+accepted.id+'/read',{})
   await put(a,notes+'/'+accepted.id+'/read',{})
   assert.equal(await countUnread(a),before-1)
+  assert((await a(notes+'/'+accepted.id)).readAt)
   pass(23,'重复标记已读只减一次')
   assert.equal((await runner(p+'/start',{})).status,'IN_PROGRESS')
   await runner(p+'/submit-completion',{},409)
@@ -119,10 +129,11 @@ const countUnread=async f=>(await f(notes+'/unread-count')).count
   const senderCount=await countUnread(a)
   {
     const token=sessions.find(s=>s.user.id===rid).token
-    const socket=new WebSocket(base.replace(/^http/,'ws')+'/socket',{headers:{Authorization:'Bearer '+token}})
+    const socket=new WebSocket(base.replace(/^http/,'ws')+'/socket',{headers:{Origin:'https://servicewechat.com',Authorization:'Bearer '+token}})
     const wait=event=>once(socket,event,{signal:AbortSignal.timeout(5000)})
     try{
-      await wait('open')
+      const [ready]=await wait('message')
+      assert.equal(JSON.parse(ready.data).event,'ready')
       const delivered=wait('message')
       await a(p+'/messages',{content:'请放门口'})
       const [event]=await delivered
@@ -149,6 +160,14 @@ const countUnread=async f=>(await f(notes+'/unread-count')).count
   await put(admin,cp+'/status',{status:'RESOLVED',result:'核对成功'})
   const handled=await admin(cp)
   assert(handled.adminId&&handled.handled&&handled.result==='核对成功'&&handled.actions.length===2)
+  const progress=await a('/complaints/mine/'+complaint.id)
+  assert.deepEqual(progress.progress.map(t=>t.status),['PENDING','PROCESSING','RESOLVED'])
+  assert.equal(progress.progress.at(-1).result,'核对成功')
+  assert.equal(progress.orderNo,(await a(p)).no)
+  assert(!('adminId' in progress))
+  await runner('/complaints/mine/'+complaint.id,undefined,404)
+  await other('/complaints/mine/'+complaint.id,undefined,404)
+  await put(admin,cp+'/status',{status:'RESOLVED',result:'重复处理'},409)
   assert.equal((await a(p)).status,'IN_PROGRESS')
   pass(29,'处理意见、管理员、时间及两次流转均可查，不改订单状态')
   assert.equal((await runner(p+'/submit-completion',{})).status,'WAIT_CONFIRM')
@@ -230,7 +249,11 @@ const countUnread=async f=>(await f(notes+'/unread-count')).count
   await c(snap+'/accept',{})
   assert.equal((await c(snap+'/messages')).total,0)
   assert.equal((await c(snap+'/attachments')).length,0)
+  assert(!JSON.stringify((await c(snap)).timeline).includes('临时有课'))
+  assert(!JSON.stringify(await c(snap+'/timeline')).includes('临时有课'))
+  assert(JSON.stringify(await a(snap+'/timeline')).includes('临时有课'))
   await c(snap+'/start',{})
+  await c(snap+'/submit-completion',{},409)
   await deliver(c,snap)
   await c(snap+'/submit-completion',{})
   await a(snap+'/confirm-completion',{})
@@ -253,8 +276,12 @@ const countUnread=async f=>(await f(notes+'/unread-count')).count
   assert.equal(dashboard.growth.reduce((s,x)=>s+x.count,0),3)
   assert.equal(dashboard.ranking.reduce((s,x)=>s+x.accepted,0),(await one("SELECT count(*) n FROM events WHERE previous='PENDING' AND status='ACCEPTED'")).n)
   assert.equal((await admin('/admin/dashboard?to=2000-01-01')).rates.completed,null)
+  for(const [path,key] of Object.entries({'orders/trend':'trend','orders/category':'category','orders/status':'status','users/trend':'growth','runners/ranking':'ranking','orders/rates':'rates'})){
+    assert.deepEqual(await admin('/admin/statistics/'+path),dashboard[key],path)
+  }
   pass(33,'趋势、分类、状态、注册与排行总计核对，空区间比率为空')
   const ann='/admin/announcements',draft={title:'测试公告',category:'NOTICE',content:'请注意时间',top:true}
+  for(const content of ['取件码：AZ-0012','请联系 １３８ ００００ ０００１','电话 138-0000-0001'])await admin(ann,{...draft,content},400)
   const aid=(await admin(ann,draft)).id,ap='/announcements/'+aid
   await a(ap,undefined,404)
   await put(admin,'/admin'+ap+'/publish',{})
@@ -271,6 +298,11 @@ const countUnread=async f=>(await f(notes+'/unread-count')).count
     console.log('PASS 同一新用户并发首次登录 8 次，仅创建 1 个账号')
   }
   const newcomer=await login(4)
+  assert.equal((await newcomer('/users/me')).canViewIncome,false)
+  await newcomer(income+'/summary',undefined,403)
+  await newcomer(income+'/records',undefined,403)
+  await newcomer(income+'/records/'+bill.id,undefined,403)
+  await runner(income+'/records/'+bill.id+'?runnerId=99',undefined,403)
   const restricted=await newcomer('/orders/recommendations')
   assert.equal(restricted.total,0)
   assert.match(restricted.blockedReason,/认证/)
@@ -290,6 +322,9 @@ const countUnread=async f=>(await f(notes+'/unread-count')).count
   await put(a,notes+'/'+notice.id+'/read',{})
   assert((await findNote(a,n=>n.announcementId===aid)).readAt)
   console.log('PASS 未认证与满单不推荐、资格恢复、公告重发更新未读并覆盖新增用户')
+  await put(admin,'/admin'+ap,{...retitled,publishAt:Date.now()-5000,expireAt:Date.now()-1000})
+  await a(ap,undefined,404)
+  assert(!(await a('/announcements')).records.some(x=>x.id===aid))
   const future=(await admin(ann,{...draft,publishAt:Date.now()+86400000})).id
   await put(admin,ann+'/'+future+'/publish',{})
   await a('/announcements/'+future,undefined,404)
@@ -300,6 +335,7 @@ const countUnread=async f=>(await f(notes+'/unread-count')).count
   const rec=(await b('/orders/recommendations')).records
   assert(rec.length>1&&rec.every((x,i)=>x.reasons.length&&(!i||x.score<=rec[i-1].score)))
   assert(rec.every(x=>x.parts.length===5&&Math.abs(x.parts.reduce((sum,p)=>sum+p.value,0)-x.score)<0.04))
+  assert.deepEqual((await b('/orders/recommendations')).records.map(o=>o.id),rec.map(o=>o.id))
   pass(41,'推荐分项、得分、理由和降序')
   const stale=await create(a,order())
   await db.run('UPDATE orders SET expected=? WHERE id=?',now-1,Number(stale.split('/').pop()))
@@ -317,5 +353,9 @@ const countUnread=async f=>(await f(notes+'/unread-count')).count
   assert.equal((await a('/orders')).total,0)
   pass(43,'无候选返回空分页，大厅可正常查询')
   assert.equal(results.size,43)
+  for(const [label,samples] of [['GET',readMs],['Dashboard',statsMs]]){
+    assert(samples.length>0)
+    console.log(label,'HTTP',samples.length,'max',Math.ceil(Math.max(...samples)),'ms')
+  }
   console.log('MySQL 43/43 passed',requests,'requests, max',Math.ceil(maxMs),'ms')
 }

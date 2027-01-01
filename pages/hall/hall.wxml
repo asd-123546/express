@@ -6,9 +6,10 @@
 <view class="segment {{rec?'active':''}}" data-key="rec" data-value="{{true}}" bindtap="filter">为你推荐</view>
 </view>
 <view class="row">
-<input class="search grow" data-key="keyword" value="{{keyword}}" placeholder="搜索任务标题" bindinput="input" bindconfirm="refresh"/>
-<button class="mini light" bindtap="refresh">搜索</button>
+<input class="search grow" data-key="keyword" value="{{keyword}}" placeholder="搜索任务标题" bindinput="input" maxlength="40" bindconfirm="search"/>
+<button class="mini light" bindtap="search">搜索</button>
 </view>
+<view wx:if="{{keyword!==appliedKeyword}}" class="hint">当前结果按{{appliedKeyword?'“'+appliedKeyword+'”':'全部关键词'}}显示，点搜索更新。</view>
 <view class="chips">
 <view wx:for="{{categories}}" wx:key="id" class="chip {{categoryId===item.id?'active':''}}" data-key="categoryId" data-value="{{item.id}}" bindtap="filter">{{item.name}}</view>
 </view>

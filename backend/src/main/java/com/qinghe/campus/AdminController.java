@@ -124,7 +124,7 @@ class AdminController {
         db.run("UPDATE complaints SET status=?,result=?,adminId=?,handled=? WHERE id=?",status,result,uid(),System.currentTimeMillis(),id);
         db.audit(uid(),"处理投诉","complaints",id,r.get("status")+" → "+status+" "+result);
         db.note(num(r.get("userId")),"COMPLAINT","投诉"+Map.of("PROCESSING","处理中","RESOLVED","已处理","REJECTED","已驳回").get(status),
-            r.get("no")+" "+result.substring(0,Math.min(result.length(),300)),num(r.get("orderId")),id);
+            "投诉编号 "+r.get("no")+"，点击查看处理进度",num(r.get("orderId")),id);
         return ok(null);
     }
     @GetMapping("/announcements")
@@ -142,7 +142,7 @@ class AdminController {
         boolean fresh=id==0;
         var old=fresh?map():db.get("SELECT * FROM announcements WHERE id=? FOR UPDATE",id);
         String title=text(b,"title",150),content=text(b,"content",10000);
-        check(!(title+content).matches("(?s).*(1[3-9][0-9]{9}|取件码\\s*[：:]?\\s*[0-9-]+).*"),"请勿发布手机号或取件码");
+        check(!sensitive(title)&&!sensitive(content),"请勿发布手机号或取件码");
         Long publish=time(b.get("publishAt")),expire=time(b.get("expireAt"));
         if("PUBLISHED".equals(old.get("status"))&&publish==null)publish=millis(old.get("publishAt"));
         check(expire==null||expire>(publish==null?now:publish),"有效期须晚于发布时间");
@@ -167,6 +167,7 @@ class AdminController {
         state(on!="PUBLISHED".equals(r.get("status")),"公告状态已变化");
         long publish=Math.max(millis(r.get("publishAt")),now);
         if(on){
+            check(!sensitive((String)r.get("title"))&&!sensitive((String)r.get("content")),"请先移除公告中的手机号和取件码");
             check(r.get("expireAt")==null||millis(r.get("expireAt"))>publish,"请先更新公告有效期");
             db.run("UPDATE announcements SET status='PUBLISHED',notified=0,publishAt=?,publisher=?,updated=? WHERE id=?",publish,uid(),now,id);
         }else db.run("UPDATE announcements SET status='OFFLINE',updated=? WHERE id=?",now,id);

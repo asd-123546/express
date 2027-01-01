@@ -16,6 +16,16 @@ class PolicyService {
         var row=db.one("SELECT value FROM settings WHERE id=1");
         return row==null?new LinkedHashMap<>(DEFAULTS):object(row.get("value"));
     }
+    Map<String,Object> preference(int uid){
+        // 停用时保留用户原始设置，仅向展示和评分提供有效偏好。
+        var row=db.one("""
+            SELECT p.id,p.campus,p.area,c.id categoryId,
+                   (p.categoryId IS NOT NULL AND c.id IS NULL) AS inactive
+            FROM preferences p LEFT JOIN categories c ON c.id=p.categoryId AND c.enabled=1
+            WHERE p.id=?
+            """,uid);
+        return row==null?map():row;
+    }
     Map<String,Object> identity(int uid){
         int balance=Objects.requireNonNullElse(mapper.balance(uid),80);
         String v=Objects.requireNonNullElse(mapper.verification(uid),"NONE");

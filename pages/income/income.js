@@ -2,6 +2,8 @@ const {api,page,fmt,date,yuan,query}=require('../../utils/lib')
 Page(page('income',{
   data:{from:'',to:'',all:{},month:{}},
   async load(seq){
+    const {from,to}=this.data
+    if(from&&to&&from>to)throw Error('开始日期不能晚于结束日期')
     const {all,month,week,trend,categories}=await api('/users/me/income/summary')
     if(seq!==this.seq)return
     const days=[]
@@ -21,6 +23,10 @@ Page(page('income',{
     const result=await api('/users/me/income/records?'+query({pageNum,from,to}))
     if(seq===this.seq)this.savePage(result,x=>({...x,time:fmt(x.completed),money:yuan(x.amount)}))
   },
-  filterDate(e){this.input(e);this.refresh()},
-  clearDate(){this.setData({from:'',to:''});this.refresh()}
+  resetRange(range){
+    this.setData({...range,records:[],pageNum:1,hasMore:false,total:0})
+    return this.refresh()
+  },
+  filterDate(e){return this.resetRange({[e.currentTarget.dataset.key]:e.detail.value})},
+  clearDate(){return this.resetRange({from:'',to:''})}
 }))

@@ -14,7 +14,7 @@
 <view class="between divider" data-page="credit" bindtap="go"><text>信用 {{user.balance}} 分 · {{user.grade}}</text><text class="link">记录与申诉 ›</text></view>
 <view class="hint">累计完成 {{user.metrics.completed||0}} 单 · {{user.verification==='APPROVED'?'当前接单上限 '+user.cap+' 单':'通过认证后可接单'}}</view>
 </view>
-<view class="card balance" data-page="income" bindtap="go">
+<view class="card balance" wx:if="{{user.canViewIncome}}" data-page="income" bindtap="go">
 <view class="between">
 <text>本月约定报酬</text>
 <text class="small">查看明细　›</text>
@@ -23,11 +23,12 @@
 <view class="muted">本月完成 {{count}} 单 · 仅统计，不涉及收款</view>
 </view>
 <view class="card menuCard">
-<view class="menu" wx:for="{{links}}" wx:key="url" data-page="{{item.url}}" bindtap="go">
+<view class="menu" wx:for="{{links}}" wx:key="url" wx:if="{{item.url!=='income' || user.canViewIncome}}" data-page="{{item.url}}" bindtap="go">
 <image src="/icons/{{item.icon}}-on.png" class="icon"/>
 <text class="grow">{{item.text}}</text>
 <image class="next" src="/icons/arrow.png"/>
 </view>
 </view>
+<view class="line link" bindtap="privacy">隐私保护指引</view>
 <button class="weak" bindtap="logout">退出登录</button>
 </view>

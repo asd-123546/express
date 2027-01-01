@@ -3,6 +3,7 @@ package com.qinghe.campus;
 import static com.qinghe.campus.Values.*;
 import static org.junit.jupiter.api.Assertions.*;
 import java.util.Map;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class BusinessRulesTest {
@@ -18,6 +19,41 @@ class BusinessRulesTest {
             Recommendation.score(model,p,now);
             assertEquals(boundary[1],((Map<?,?>)model.get("factors")).get("time"));
         }
+    }
+    @Test void neutralScoresWhenHistoryIsMissing(){
+        var p=new Recommendation.Profile("","",0,Map.of(),0,0,null,PolicyService.DEFAULTS);
+        var row=map("categoryId",1,"created",1000L);
+        Recommendation.score(row,p,1000L);
+        assertEquals(Map.of("region",60,"preference",60.0,"time",60,"reward",60,"fresh",100),row.get("factors"));
+        assertEquals(64.0,row.get("score"));
+    }
+    @Test void rankingFailurePreservesVisibilityAndPaging(){
+        String filter="SELECT * FROM orders WHERE publisherId<>? AND categoryId=?";
+        var query=Map.of("pageNum","2","pageSize","1");
+        Db db=new Db(null){
+            @Override Map<String,Object> get(String sql,Object... args){return map("id",7);}
+            @Override List<Map<String,Object>> all(String sql,Object... args){return List.of(map("id",9));}
+            @Override Map<String,Object> one(String sql,Object... args){throw new IllegalStateException("preference unavailable");}
+            @Override Map<String,Object> page(Map<String,String> q,String sql,String order,Object... args){
+                assertEquals(query,q);
+                assertEquals(filter,sql);
+                assertEquals("created DESC,id DESC",order);
+                assertArrayEquals(new Object[]{7,2},args);
+                return map("records",List.of(map("id",9)),"pageNum",2,"pageSize",1,"total",2);
+            }
+        };
+        var policy=new PolicyService(db,null){
+            @Override void eligible(Map<String,Object> user){assertEquals(7,user.get("id"));}
+        };
+        var r=new Recommendation(db,policy).list(7,query,filter,List.of(7,2),1000);
+        assertEquals(true,r.get("fallback"));
+        assertEquals(2,r.get("pageNum"));
+        assertEquals(List.of(map("id",9)),r.get("records"));
+    }
+    @Test void publicTextCheck(){
+        assertTrue(sensitive("联系 １３８-００００-０００１"));
+        assertTrue(sensitive("取件码为 AB-1001"));
+        assertFalse(sensitive("请在驿站服务台出示取件码，注意保护个人信息。"));
     }
     @Test void publicPlaces(){
         assertEquals("松园公寓2栋",OrderService.brief("松园公寓2栋603"));

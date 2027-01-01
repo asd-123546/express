@@ -49,7 +49,7 @@
 </view>
 <view wx:if="{{canProof}}">
 <view class="hint">{{o.scene==='EXPRESS'?'需上传取件及交付两种凭证':'需上传交付凭证'}}。已用 {{attachments.length}} / 9 张，必需凭证预留名额，请勿拍入证件或私人信息。</view>
-<input data-key="remark" value="{{remark}}" bindinput="input" placeholder="本张凭证备注（可选）"/>
+<input maxlength="300" data-key="remark" value="{{remark}}" bindinput="input" placeholder="本张凭证备注（可选）"/>
 <view class="line gap">
 <button class="light mini" wx:for="{{proofList}}" wx:key="key" bindtap="proof" data-type="{{item.key}}" disabled="{{busy || item.locked}}">＋ {{item.name}}</button>
 </view>
@@ -79,7 +79,7 @@
 </view>
 <view class="card" wx:if="{{canCancel}}">
 <view class="hint" wx:if="{{runner}}">开始前放弃任务将扣 3 分信用分。</view>
-<input data-key="reason" value="{{reason}}" bindinput="input" placeholder="取消或放弃原因"/>
+<input maxlength="500" data-key="reason" value="{{reason}}" bindinput="input" placeholder="取消或放弃原因"/>
 <button class="danger gap" data-action="cancel" data-title="确定取消或放弃本单？" bindtap="act">{{owner?'取消订单':'放弃任务'}}</button>
 </view>
 <button class="weak gap" wx:if="{{owner || runner}}" data-page="cases?id={{o.id}}&round={{o.round}}" bindtap="go">投诉或反馈</button>

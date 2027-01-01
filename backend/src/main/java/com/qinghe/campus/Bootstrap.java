@@ -19,6 +19,8 @@ class Bootstrap implements ApplicationRunner {
     final Db db;
     @Value("${campus.demo:false}") boolean demo;
     @Value("${ADMIN_PASSWORD:}") String password;
+    @Value("${WX_APP_ID:}") String wechatAppId;
+    @Value("${WX_APP_SECRET:}") String wechatSecret;
     @Value("${server.address}") String bind;
     private final Pbkdf2PasswordEncoder encoder=Pbkdf2PasswordEncoder.defaultsForSpringSecurity_v5_8();
     Bootstrap(Db db){this.db=db;}
@@ -40,10 +42,16 @@ class Bootstrap implements ApplicationRunner {
     @Override @Transactional(rollbackFor=Exception.class)
     public void run(ApplicationArguments args)throws Exception{
         if(demo&&!Set.of("localhost","127.0.0.1","::1").contains(bind))throw new IllegalStateException("演示模式只允许本机");
+        if(demo&&!new ClassPathResource("web/preview/index.html").exists())
+            throw new IllegalStateException("发布包不支持演示模式");
+        if(!demo&&(!wechatAppId.matches("wx[0-9a-fA-F]{16}")||wechatSecret.isBlank()))
+            throw new IllegalStateException("正式环境需在服务端配置有效的 WX_APP_ID 与 WX_APP_SECRET");
         var tables=java.util.regex.Pattern.compile("CREATE TABLE IF NOT EXISTS `([a-z_]+)`").matcher(sql("01-schema.sql"));
         Set<String> existing=new HashSet<>(db.jdbc.queryForList(
             "SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND ENGINE='InnoDB'",String.class));
         while(tables.find())if(!existing.contains(tables.group(1)))throw new IllegalStateException("请先导入 01-schema.sql，缺少表 "+tables.group(1));
+        if(!demo&&db.one("SELECT id FROM users WHERE openid LIKE 'demo:%' LIMIT 1")!=null)
+            throw new IllegalStateException("检测到演示用户。正式环境请连接独立正式库");
         long now=System.currentTimeMillis();
         if(db.count("SELECT count(*) FROM admins")==0){
             if(demo){

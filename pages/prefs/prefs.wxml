@@ -2,6 +2,7 @@
 <view class="error" wx:if="{{error}}" bindtap="refresh">{{error}} · 点击重试</view>
 <view class="hint center" wx:if="{{loading}}">正在加载…</view>
 <view class="card"><view class="h2">优先推荐顺路任务</view><view class="hint">校区和区域留空时使用个人资料。偏好仅影响推荐排序，所有可接任务仍在大厅展示。</view>
+<view class="hint gap" wx:if="{{inactive}}">原偏好分类已停用，暂按历史接单推荐。可重新选择并保存。</view>
 <view class="label">任务类型</view><picker range="{{categories}}" range-key="name" value="{{index}}" data-key="index" bindchange="input"><view class="field">{{categories[index].name}}　▾</view></picker>
 <view class="label">校区</view><input data-key="campus" value="{{campus}}" placeholder="如主校区" bindinput="input" maxlength="40"/>
 <view class="label">区域</view><input data-key="area" value="{{area}}" placeholder="如南区" bindinput="input" maxlength="40"/>

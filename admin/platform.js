@@ -48,7 +48,8 @@ async function platformAction(name,id,x){
 }
 function settingsPanel(data){
  const labels={region:'区域权重 %',preference:'类型权重 %',time:'时间权重 %',reward:'报酬权重 %',fresh:'新鲜度权重 %',cap:'同时接单上限',startMinutes:'未开始提醒（分钟）',confirmMinutes:'待确认提醒（分钟）'}
- return '<div class="settingGrid"><section class="panel padded"><h2>推荐与履约规则</h2><p>五项权重之和应为 100。超时只触发提醒，责任由管理员核实。</p>'+
+ return '<div class="settingGrid"><section class="panel padded"><h2>推荐与履约规则</h2><p>五项权重之和应为 100。V1.2 默认权重依次为 30%、25%、20%、15%、10%。超时只触发提醒。</p>'+
+ btn('填入 V1.2 默认权重','resetWeights','','soft')+'<p>仅调整下方五项权重，点击保存参数后生效。</p>'+
  form('settings',Object.entries(labels).map(([key,label])=>field(label,key,data[key],'number')).join(''),'保存参数')+
  '</section><section class="panel padded"><h2>报表导出</h2><p>用户按注册日期、订单按发布日期、账单按完成日期筛选。留空导出全部。</p>'+
  form('export','<label class="wide">报表'+select('type',{users:'用户（手机号脱敏）',orders:'订单',income:'账单'})+'</label>'+field('开始日期','from','','date',false)+field('结束日期','to','','date',false),'导出 Excel')+

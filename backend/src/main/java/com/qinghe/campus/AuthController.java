@@ -31,7 +31,11 @@ class AuthController {
         this.db=db;this.mapper=mapper;this.cfg=cfg;this.tx=tx;dummy=cfg.hash(token());
     }
     @GetMapping("/config")
-    Object config(){return ok(map("demo",cfg.isDemo(),"database","mysql","backend","spring-boot"));}
+    Object config(){
+        var info=map("demo",cfg.isDemo(),"database","mysql","backend","spring-boot");
+        if(!cfg.isDemo())info.put("appId",appId);
+        return ok(info);
+    }
 
     private Object session(Map<String,Object> user,String role){
         if(num(user.get("enabled"))!=1)throw new Failure(401,"账号已被禁用");
@@ -39,7 +43,7 @@ class AuthController {
         String token=token();
         db.run("INSERT INTO sessions(digest,role,account,expires) VALUES(?,?,?,?)",digest(token),role,user.get("id"),expires);
         if(role.equals("admin"))user=map("id",user.get("id"),"username",user.get("username"));
-        return ok(map("user",user,"token",token,"expires",expires));
+        return ok(map("user",user,"role",role,"token",token,"expires",expires));
     }
     private Object login(String openid,boolean newcomer){
         return tx.execute(s->{

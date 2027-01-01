@@ -76,7 +76,8 @@ function renderNode(node,parent,scope,page,inside=false){
   const attr=k=>expand(node.getAttribute(k)||'',scope)
   if(!inside&&node.hasAttribute('wx-for')){
     const list=attr('wx-for')||[]
-    list.forEach((item,index)=>renderNode(node,parent,{...scope,item,index},page,true))
+    const key=attr('wx-for-item')||'item',position=attr('wx-for-index')||'index'
+    list.forEach((item,index)=>renderNode(node,parent,{...scope,[key]:item,[position]:index},page,true))
     return
   }
   if(node.hasAttribute('wx-if')&&!attr('wx-if'))return

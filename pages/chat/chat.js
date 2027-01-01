@@ -21,7 +21,7 @@ Page(page('chat',{
       if(this.socket!==socket||!this.visible||token!==wx.getStorageSync('token'))return
       let event
       try{event=JSON.parse(e.data)}catch(_){return}
-      if(event.event==='message'&&this.path==='/orders/'+event.orderId)this.tick()
+      if(event.event==='ready'||(event.event==='message'&&this.path==='/orders/'+event.orderId))this.tick()
     })
     const reset=()=>{if(this.socket===socket)this.socket=null}
     socket.onClose(reset)
@@ -49,15 +49,19 @@ Page(page('chat',{
     if(seq!==this.seq)return
     const rows=r.records.reverse().map(x=>({...x,time:fmt(x.created),mine:x.sender===this.uid}))
     const records=pageNum===1?rows:rows.filter(x=>!this.data.records.some(y=>y.id===x.id)).concat(this.data.records)
-    this.setData({records,pageNum,hasMore:records.length<r.total,open:r.open,error:''})
+    this.setData({records,pageNum,hasMore:records.length<r.total,newer:pageNum>1&&!!this.data.newer,open:r.open,error:''})
   },
   async tick(){
-    if(this.polling||!this.data.open||this.data.invalid||this.data.pageNum>1)return
+    if(this.polling||!this.data.open||this.data.invalid)return
     this.polling=true
     try{
       const seq=this.seq
       const r=await api(this.path+'/messages?round='+this.round+'&pageSize=1')
-      if(seq===this.seq&&!this.busy&&((r.records[0]||{}).id!==(this.data.records.slice(-1)[0]||{}).id||!r.open||this.data.error))await this.load(++this.seq)
+      if(seq!==this.seq||this.busy)return
+      const changed=(r.records[0]||{}).id!==(this.data.records.slice(-1)[0]||{}).id
+      if(!r.open||this.data.error||(changed&&this.data.pageNum===1))await this.load(++this.seq)
+      else if(changed)this.setData({newer:true})
+      this.connect()
     }catch(e){
       if([403,409].includes(e.status))this.invalidate()
       else this.setData({error:e.message})
@@ -75,7 +79,13 @@ Page(page('chat',{
       this.setData({content:''})
       await this.refresh()
     }catch(err){
-      if([403,409].includes(err.status))this.invalidate()
+      if(err.status===403)this.invalidate()
+      else if(err.status===409){
+        if(err.message.includes('已结束')){
+          this.setData({content:'',open:false})
+          await this.refresh()
+        }else this.invalidate()
+      }
       throw err
     }
   })}

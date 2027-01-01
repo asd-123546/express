@@ -25,9 +25,16 @@ class ChatSocket extends TextWebSocketHandler implements WebSocketConfigurer {
                 if(bearer==null||!bearer.matches("Bearer [0-9a-f]{64}"))return false;
                 attrs.put("uid",WebConfig.uid());attrs.put("digest",digest(bearer.substring(7)));return true;
             }
-        });
+        }).setAllowedOrigins("https://servicewechat.com");
     }
-    @Override public void afterConnectionEstablished(WebSocketSession s){clients.put(s.getId(),s);}
+    @Override public void afterConnectionEstablished(WebSocketSession s) throws java.io.IOException{
+        // The HTTP upgrade may finish before this callback. Signal that subscription is live.
+        synchronized(s){
+            clients.put(s.getId(),s);
+            try{s.sendMessage(new TextMessage("{\"event\":\"ready\"}"));}
+            catch(java.io.IOException e){clients.remove(s.getId());throw e;}
+        }
+    }
     @Override public void afterConnectionClosed(WebSocketSession s,CloseStatus status){clients.remove(s.getId());}
     void afterCommit(int uid,int order){
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization(){

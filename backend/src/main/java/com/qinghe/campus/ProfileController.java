@@ -21,6 +21,7 @@ class ProfileController {
     Object profile(){
         var me=db.get("SELECT "+USER_FIELDS+" FROM users WHERE id=?",uid());
         me.putAll(policy.identity(uid()));
+        me.put("canViewIncome",canViewIncome());
         me.put("metrics",db.get("SELECT COUNT(*) total,COALESCE(SUM(status='COMPLETED'),0) completed FROM orders WHERE runnerId=?",uid()));
         return ok(me);
     }
@@ -77,6 +78,14 @@ class ProfileController {
         return ok(db.page(q,"SELECT *, (SELECT round FROM message_rounds WHERE id=notifications.id) round FROM notifications WHERE userId=?"+filter,
             "created DESC,id DESC",uid()));
     }
+    @GetMapping("/users/me/notifications/{id}")
+    Object notification(@PathVariable int id){
+        return ok(db.get("""
+            SELECT n.id,n.type,n.title,n.content,n.orderId,n.announcementId,n.complaintId,n.created,n.readAt,m.round
+            FROM notifications n LEFT JOIN message_rounds m ON m.id=n.id
+            WHERE n.id=? AND n.userId=?
+            """,id,uid()));
+    }
     @GetMapping("/users/me/notifications/unread-count")
     Object unread(){return ok(db.get("SELECT count(*) count FROM notifications WHERE userId=? AND readAt IS NULL",uid()));}
     @PutMapping("/users/me/notifications/{id}/read")
@@ -85,7 +94,13 @@ class ProfileController {
             throw new Failure(404,"通知不存在");
         return ok(null);
     }
+    private boolean canViewIncome(){
+        // 已产生的历史账单不因认证状态变化而丢失。
+        return "APPROVED".equals(mapper.verification(uid()))||
+                db.one("SELECT id FROM income WHERE runnerId=? LIMIT 1",uid())!=null;
+    }
     private void guard(Map<String,String> q){
+        if(!canViewIncome())throw new Failure(403,"通过跑腿员认证后可查看收入账单");
         for(String k:List.of("runnerId","userId"))if(q.containsKey(k))permit(id(q.get(k))==uid());
     }
     @GetMapping("/users/me/income/summary")
@@ -106,7 +121,10 @@ class ProfileController {
         return ok(db.page(q,"SELECT * FROM income WHERE runnerId=? AND completed>=? AND completed<?","completed DESC,id DESC",uid(),d.from(),d.to()));
     }
     @GetMapping("/users/me/income/records/{id}")
-    Object record(@PathVariable int id){return ok(db.get("SELECT * FROM income WHERE runnerId=? AND id=?",uid(),id));}
+    Object record(@PathVariable int id,@RequestParam Map<String,String> q){
+        guard(q);
+        return ok(db.get("SELECT * FROM income WHERE runnerId=? AND id=?",uid(),id));
+    }
     @GetMapping("/announcements")
     Object announcements(@RequestParam Map<String,String> q){
         long now=System.currentTimeMillis();var d=dates(q);
@@ -118,6 +136,8 @@ class ProfileController {
     @GetMapping("/announcements/{id}")
     Object notice(@PathVariable int id){
         long now=System.currentTimeMillis();
-        return ok(db.get("SELECT title,content,category,top,publishAt,expireAt,'青禾校园服务中心' source FROM announcements WHERE id=? AND "+LIVE,id,now,now));
+        var notice=db.one("SELECT title,content,category,top,publishAt,expireAt,'青禾校园服务中心' source FROM announcements WHERE id=? AND "+LIVE,id,now,now);
+        if(notice==null)throw new Failure(404,"公告已下线、已过期或暂不可查看");
+        return ok(notice);
     }
 }

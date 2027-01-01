@@ -14,6 +14,7 @@ if not exist "%JAVA_HOME%\bin\javac.exe" (
 set "PATH=%JAVA_HOME%\bin;%PATH%"
 set "JAR=backend\target\campus.jar"
 if /i "%~1"=="build" goto build
+if /i "%~1"=="release" goto release
 if /i "%~1"=="test" goto test
 if not exist "%JAR%" (
   call :build
@@ -43,6 +44,9 @@ rem The running web server may hold a Windows file lock on target\campus.jar.
 set "CAMPUS_TEST_JAR=backend\target\acceptance\campus.jar"
 call mvn.cmd -B -ntp -f backend\pom.xml -Dcampus.output=target/acceptance package
 if errorlevel 1 exit /b 1
+call :release
+if errorlevel 1 exit /b 1
+set "CAMPUS_RELEASE_JAR=backend\target\release\campus.jar"
 if not exist "node_modules\mysql2\package.json" (
   call npm.cmd ci --include=dev --ignore-scripts --no-audit --no-fund
   if errorlevel 1 exit /b 1
@@ -51,7 +55,12 @@ node database\design.mjs --check
 if errorlevel 1 exit /b 1
 node tests\pages.mjs
 if errorlevel 1 exit /b 1
+node tests\release.mjs
+if errorlevel 1 exit /b 1
 node tests\mysql.mjs --browser
+exit /b %errorlevel%
+:release
+call mvn.cmd -B -ntp -f backend\pom.xml -Prelease -DskipTests package
 exit /b %errorlevel%
 :build
 call mvn.cmd -B -ntp -f backend\pom.xml package

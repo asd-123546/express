@@ -20,7 +20,9 @@ final class Values {
     static final Set<String> ACTIVE=Set.of("ACCEPTED","IN_PROGRESS","WAIT_CONFIRM");
     static final class Failure extends RuntimeException{
         final int status;
-        Failure(int status,String message){super(message);this.status=status;}
+        final Map<String,Object> data;
+        Failure(int status,String message){this(status,message,null);}
+        Failure(int status,String message,Map<String,Object> data){super(message);this.status=status;this.data=data;}
     }
     static void check(boolean ok,String message){if(!ok)throw new Failure(400,message);}
     static void permit(boolean ok){if(!ok)throw new Failure(403,"无权执行此操作");}
@@ -59,6 +61,14 @@ final class Values {
         check(v instanceof String && Arrays.asList(options).contains(v),"请选择有效选项");
         return (String)v;
     }
+    // 统一全角字符和常见分隔符，避免公开文本和通知意外暴露联系方式或取件码。
+    private static final java.util.regex.Pattern PRIVATE_TEXT=java.util.regex.Pattern.compile(
+        "(?<![0-9])1[3-9][0-9]{9}(?![0-9])|(?:取件码|取货码|提货码|取餐码)(?:为|是)?[:：]?[a-z0-9]*[0-9]");
+    static String publicText(String text){
+        return java.text.Normalizer.normalize(text,java.text.Normalizer.Form.NFKC)
+                .replaceAll("[\\s\\p{Z}\\p{Cf}()\\-‐‑–—.]+","").toLowerCase(Locale.ROOT);
+    }
+    static boolean sensitive(String text){return PRIVATE_TEXT.matcher(publicText(text)).find();}
     static String phone(Object v){
         check(v instanceof String && v.toString().matches("1[3-9][0-9]{9}"),"请填写正确的11位手机号");return v.toString();
     }

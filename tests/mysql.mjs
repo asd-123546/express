@@ -30,6 +30,8 @@ try{
     "GRANT ALL ON qinghe_test.* TO 'qinghe_test'@'127.0.0.1';",
     "GRANT ALL ON qinghe_demo.* TO 'qinghe_test'@'127.0.0.1';",
     "GRANT ALL ON qinghe_regression.* TO 'qinghe_test'@'127.0.0.1';",
+    "GRANT ALL ON qinghe_flows.* TO 'qinghe_test'@'127.0.0.1';",
+    "GRANT ALL ON qinghe_release.* TO 'qinghe_test'@'127.0.0.1';",
     "GRANT ALL ON qinghe_restore.* TO 'qinghe_test'@'127.0.0.1';",
     "GRANT SHUTDOWN ON *.* TO 'qinghe_test'@'127.0.0.1';"
   ].join('\n')+'\n',{mode:0o600})

@@ -47,11 +47,19 @@ class OrderService {
     }
     Map<String,Object> publish(int uid,Map<String,Object> b){
         long now=System.currentTimeMillis();
-        check(!"".equals(db.get("SELECT phone FROM users WHERE id=?",uid).get("phone")),"请先在个人资料中补充手机号");
-        String request=text(b,"requestId",100),title=text(b,"title",40);
+        var publisher=found(mapper.lockUser(uid));
+        permit(num(publisher.get("enabled"))==1);
+        check(!Objects.toString(publisher.get("phone"),"").isBlank(),"请先在个人资料中补充手机号");
+        // 同一发布者的重试先核对落库结果，即使此时分类、截止时间或地址已变更。
+        String request=text(b,"requestId",100);
+        var existing=db.one("SELECT id,no FROM orders WHERE publisherId=? AND requestId=?",uid,request);
+        if(existing!=null)throw new Failure(409,"该任务已发布，请核对原订单",
+            map("reason","ORDER_EXISTS","id",existing.get("id"),"no",existing.get("no")));
+        String title=text(b,"title",40);
         check(title.length()>=2&&request.length()>=6,"请检查标题和提交编号");
         int cat=id(b.get("categoryId"));
-        var category=db.get("SELECT name,scene FROM categories WHERE enabled=1 AND id=? FOR SHARE",cat);
+        var category=db.one("SELECT name,scene FROM categories WHERE enabled=1 AND id=? FOR SHARE",cat);
+        if(category==null)throw new Failure(404,"分类已停用或不存在，请刷新并重新选择");
         String scene=(String)category.get("scene");
         Long expected=time(b.get("expected"));check(expected==null||expected>now,"期望完成时间应晚于当前时间");
         check(b.get("extra") instanceof Map,"请补充任务详情");
@@ -70,8 +78,9 @@ class OrderService {
         var visible=new LinkedHashMap<>(extra);
         String secret=Objects.toString(visible.remove("code"),"");
         for(String k:List.of("title","description","pickupBrief","destinationBrief","campus","area","destCampus","destArea"))visible.put(k,row.get(k));
+        String key=publicText(secret);
         for(Object v:visible.values())if(v instanceof String s)
-            check(!s.matches("(?s).*1[3-9][0-9]{9}.*")&&(secret.length()<4||!s.contains(secret)),"请从公开信息中移除手机号和取件码");
+            check(!sensitive(s)&&(key.isBlank()||secret.length()<4||!publicText(s).contains(key)),"请从公开信息中移除手机号和取件码");
         int order=db.insert("orders",row);
         row.put("id",order);
         event(row,uid,"USER",null,"PENDING","已发布订单","",0);
@@ -111,7 +120,8 @@ class OrderService {
         rows.forEach(OrderService::hide);
         if(!rows.isEmpty()){
             StringBuilder insert=new StringBuilder("INSERT INTO impressions(userId,orderId,round,source,score,created) SELECT ?,o.id,o.round,?,CASE o.id ");
-            var values=new ArrayList<Object>(List.of(uid,rec?"recommend":"hall"));
+            boolean ranked=rec&&!Boolean.TRUE.equals(result.get("fallback"));
+            var values=new ArrayList<Object>(List.of(uid,ranked?"recommend":"hall"));
             for(var row:rows){
                 insert.append(" WHEN ? THEN ?");values.add(row.get("id"));values.add(row.get("score"));
             }
@@ -134,6 +144,15 @@ class OrderService {
         state(round==null?current<=1:integer(round,0,Integer.MAX_VALUE)==current,"接单人已变更，请退出后重新进入订单");
     }
     List<Map<String,Object>> timeline(int id){return db.all("SELECT * FROM events WHERE orderId=? ORDER BY id",id);}
+    List<Map<String,Object>> publicTimeline(int uid,Map<String,Object> order){
+        var events=timeline(num(order.get("id")));
+        for(var event:events){
+            boolean otherRunner=uid!=num(order.get("publisherId"))&&"RUNNER".equals(event.get("role"))&&num(event.get("actor"))!=uid;
+            if(otherRunner||sensitive(Objects.toString(event.get("remark"),"")))event.put("remark","");
+            if(otherRunner||"ADMIN".equals(event.get("role")))event.remove("actor");
+        }
+        return events;
+    }
     Map<String,Object> detail(int uid,int id){
         var o=found(mapper.lockOrder(id));
         long now=System.currentTimeMillis();
@@ -147,13 +166,14 @@ class OrderService {
             hide(row);row.putAll(map("extra",extra,"viewer","VISITOR"));return row;
         }
         boolean active=ACTIVE.contains(o.get("status"));
+        o.remove("requestId");
         if(runner&&!active){extra.remove("code");o.remove("phone");o.remove("contact");}
         var other=o.get(owner?"runnerId":"publisherId");
         if(other!=null){
             var peer=db.get("SELECT nickname,phone FROM users WHERE id=?",other);
             o.put("peer",peer.get("nickname"));if(active)o.put("peerPhone",peer.get("phone"));
         }
-        o.putAll(map("extra",extra,"viewer",owner?"USER":"RUNNER","timeline",timeline(id),
+        o.putAll(map("extra",extra,"viewer",owner?"USER":"RUNNER","timeline",publicTimeline(uid,o),
             "incomeRecorded",db.one("SELECT id FROM income WHERE orderId=? AND status='VALID'",id)!=null,
             "attachments",db.all(PROOFS,id,o.get("round")),
             "evaluation",db.one("SELECT rating,CASE WHEN hidden=0 THEN content ELSE '评价内容已隐藏' END content FROM evaluations WHERE orderId=?",id)));
@@ -190,7 +210,8 @@ class OrderService {
             db.audit(uid,title,"orders",id,old+" → "+next+" "+reason);
         }else switch(action){
             case "accept"->{
-                permit(!owner);state(old.equals("PENDING"),"该订单已被接取或关闭");
+                if(owner)throw new Failure(403,"不能接取自己发布的订单");
+                state(old.equals("PENDING"),"该订单已被接取或关闭，请刷新大厅");
                 policy.eligible(found(mapper.lockUser(uid)));
                 now=System.currentTimeMillis();
                 state(mapper.claim(id,uid,now)==1,"订单已过期或不可接取");
@@ -214,7 +235,7 @@ class OrderService {
                 state(types.contains("DELIVERY"),"请先上传交付凭证");
                 next="WAIT_CONFIRM";title="已送达，等待确认";
             }
-            case "confirm-completion"->{permit(owner);state(old.equals("WAIT_CONFIRM"));next="COMPLETED";title="发布者确认完成";}
+            case "confirm-completion"->{permit(owner);state(!old.equals("COMPLETED"),"订单已确认完成，请刷新详情");state(old.equals("WAIT_CONFIRM"));next="COMPLETED";title="发布者确认完成";}
             default->throw new Failure(400,"未知的订单操作");
         }
         if(!action.equals("accept")){

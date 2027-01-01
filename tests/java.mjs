@@ -11,6 +11,7 @@ import {fixture,random} from './fixture.mjs'
 import {acceptance} from './acceptance.mjs'
 import {browser} from './browser.mjs'
 import {regression} from './regression.mjs'
+import {checkClientFlows,checkRelease} from './client-flows.mjs'
 
 async function start(opts,lab,work){
   const reserve=createServer().listen(0,'127.0.0.1')
@@ -26,9 +27,14 @@ async function start(opts,lab,work){
   const passwordFile=join(root,'data','demo-admin.txt')
   if(!existsSync(passwordFile))writeFileSync(passwordFile,random(),{flag:'wx',mode:0o600})
   const password=readFileSync(passwordFile,'utf8').trim()
-  const jar=resolve(process.env.CAMPUS_TEST_JAR||'backend/target/campus.jar')
+  const production=opts.database==='qinghe_release'
+  if(production){
+    Object.assign(env,{MYSQL_DATABASE:opts.database,MYSQL_DEMO_DATABASE:'qinghe_demo',ADMIN_PASSWORD:password,
+      WX_APP_ID:'wx'+random().slice(0,16),WX_APP_SECRET:random()})
+  }
+  const jar=resolve((production&&process.env.CAMPUS_RELEASE_JAR)||process.env.CAMPUS_TEST_JAR||'backend/target/campus.jar')
   const java=env.JAVA_HOME?join(env.JAVA_HOME,'bin','java'):'java'
-  const child=spawn(java,['-Dfile.encoding=UTF-8','-jar',jar,'--demo','--campus.sweep-ms=500'],{env,cwd:root,stdio:['ignore','pipe','pipe'],windowsHide:true})
+  const child=spawn(java,['-Dfile.encoding=UTF-8','-jar',jar,...(production?[]:['--demo']),'--campus.sweep-ms=500'],{env,cwd:root,stdio:['ignore','pipe','pipe'],windowsHide:true})
   const exit=once(child,'exit')
   let log='',db
   for(const stream of [child.stdout,child.stderr])stream.on('data',d=>{log=(log+d.toString()).slice(-18000)})
@@ -44,6 +50,9 @@ async function start(opts,lab,work){
     const cfg=await (await fetch(base+'/config')).json()
     assert.equal(cfg.data.backend,'spring-boot')
     assert.equal(cfg.data.database,'mysql')
+    assert.equal(cfg.data.demo,!production)
+    assert.equal(cfg.data.appId,production?env.WX_APP_ID:undefined)
+    assert(!JSON.stringify(cfg).includes(env.WX_APP_SECRET||'WX_APP_SECRET'))
     await work({base,password,db,root})
   }catch(e){
     console.error(log.split('\n').filter(x=>/ERROR|Caused by:|Exception|WARN|Description:|must be|failed to/i.test(x)&&!/password|secret|token|identified|INSERT /i.test(x)).slice(-10).join('\n'))
@@ -121,6 +130,15 @@ export async function javaChecks({opts,conn,schema,lab}){
     await conn.query(schema)
     await conn.query(seed.replace("DATABASE() = 'qinghe_demo'","DATABASE() = 'qinghe_regression'"))
     await start({...opts,database:'qinghe_regression'},lab,regression)
+    await conn.query('CREATE DATABASE qinghe_flows CHARACTER SET utf8mb4')
+    await conn.query('USE qinghe_flows')
+    await conn.query(schema)
+    await conn.query(seed.replace("DATABASE() = 'qinghe_demo'","DATABASE() = 'qinghe_flows'"))
+    await start({...opts,database:'qinghe_flows'},lab,checkClientFlows)
+    await conn.query('CREATE DATABASE qinghe_release CHARACTER SET utf8mb4')
+    await conn.query('USE qinghe_release')
+    await conn.query(schema)
+    await start({...opts,database:'qinghe_release'},lab,checkRelease)
   }
   if(process.argv.includes('--browser')||process.argv.includes('--browser-only')){
     await start({...opts,database:'qinghe_demo'},lab,browser)

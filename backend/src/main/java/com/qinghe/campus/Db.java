@@ -58,6 +58,7 @@ class Db {
             uid,action,subject,target,detail.replaceAll("1[3-9][0-9]{9}","[手机号已隐藏]"),System.currentTimeMillis());
     }
     int note(int uid,String type,String title,String content,Integer order,Integer complaint){
+        if(sensitive(content))content="请打开关联业务查看详情";
         return insert("notifications",map("userId",uid,"type",type,"title",title,"content",content,
                 "orderId",order,"complaintId",complaint,"created",System.currentTimeMillis()));
     }

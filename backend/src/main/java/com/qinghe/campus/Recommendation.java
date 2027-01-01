@@ -2,11 +2,12 @@ package com.qinghe.campus;
 
 import java.util.*;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.slf4j.LoggerFactory;
 import static com.qinghe.campus.Values.*;
 
 @Service
 class Recommendation {
+    private static final org.slf4j.Logger log=LoggerFactory.getLogger(Recommendation.class);
     private final Db db;
     private final PolicyService policy;
     Recommendation(Db db,PolicyService policy){this.db=db;this.policy=policy;}
@@ -14,7 +15,7 @@ class Recommendation {
     record Profile(String campus,String area,int preference,Map<Integer,Integer> counts,int max,
                    int active,Double average,Map<String,Object> weights){}
     static void score(Map<String,Object> row,Profile p,long now){
-        String campus=(String)row.get("campus"),area=(String)row.get("area");
+        String campus=Objects.toString(row.get("campus"),""),area=Objects.toString(row.get("area"),"");
         int category=num(row.get("categoryId"));
         int region=p.campus.isBlank()||campus.isBlank()?60:!p.campus.equals(campus)?30:
                 p.area.isBlank()||area.isBlank()?60:p.area.equals(area)?100:70;
@@ -53,8 +54,20 @@ class Recommendation {
         try{policy.eligible(user);}catch(Failure e){
             return map("records",List.of(),"total",0,"pageNum",page,"pageSize",size,"fallback",false,"blockedReason",e.getMessage(),"areas",List.of());
         }
+        // 权限、资格和请求参数必须先验证。评分异常只能改变排序，不能放宽候选范围。
+        try{
+            return ranked(uid,sql,args,now,user,page,size);
+        }catch(RuntimeException failure){
+            if(failure instanceof org.springframework.dao.PessimisticLockingFailureException)throw failure;
+            log.warn("推荐评分不可用，按发布时间返回订单 ({})",failure.getClass().getSimpleName());
+            var fallback=db.page(q,sql,"created DESC,id DESC",args.toArray());
+            fallback.put("fallback",true);
+            return fallback;
+        }
+    }
+    private Map<String,Object> ranked(int uid,String sql,List<Object> args,long now,Map<String,Object> user,int page,int size){
         var rows=db.all(sql+" ORDER BY created DESC,id DESC LIMIT 500",args.toArray());
-        var pref=Optional.ofNullable(db.one("SELECT * FROM preferences WHERE id=?",uid)).orElseGet(LinkedHashMap::new);
+        var pref=policy.preference(uid);
         Map<Integer,Integer> counts=new HashMap<>();int max=0;
         for(var h:db.all("SELECT categoryId,count(*) n FROM orders WHERE runnerId=? AND status='COMPLETED' GROUP BY categoryId",uid)){
             int n=num(h.get("n"));max=Math.max(max,n);counts.put(num(h.get("categoryId")),n);

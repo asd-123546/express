@@ -1,6 +1,10 @@
 <view class="wrap">
 <view class="hint center" wx:if="{{loading && !records.length}}">正在加载…</view>
 <view class="error" wx:if="{{error}}" bindtap="refresh">{{error}} · 点击重试</view>
+<view class="card" wx:if="{{uncertain}}">
+<view>上一笔发布结果待确认。原样重试可核对订单，请勿重复发单。</view>
+<view class="link gap" data-page="mine" bindtap="go">查看我发布的订单 ›</view>
+</view>
 <view class="chips">
 <view wx:for="{{categories}}" wx:key="id" data-index="{{index}}" bindtap="choose" class="chip {{item.id===cat.id?'active':''}}">{{item.name}}</view>
 </view>
@@ -12,31 +16,32 @@
 <input type="text" data-key="title" value="{{title}}" placeholder="用一句话说明需要什么帮助" maxlength="40" bindinput="input" />
 <view class="label">任务说明</view>
 <textarea data-key="description" value="{{description}}" placeholder="数量、注意事项等，勿填写手机号或取件码" maxlength="500" bindinput="input" />
+<view class="error" wx:if="{{!loading && !cat.id}}">{{categories.length?'原分类已停用，请重新选择任务分类':'暂时没有可用分类，请稍后刷新'}}</view>
 <view wx:if="{{cat.scene==='EXPRESS'}}">
 <view class="label">快递公司</view>
-<input type="text" data-key="company" value="{{company}}" placeholder="可选" maxlength="100" bindinput="input" />
+<input maxlength="30" type="text" data-key="company" value="{{company}}" placeholder="可选" bindinput="input" />
 <view class="label">取件码或运单号</view>
-<input type="text" data-key="code" value="{{code}}" placeholder="仅发布者和履约中的承接人可见" maxlength="100" bindinput="input" />
+<input maxlength="80" type="text" data-key="code" value="{{code}}" placeholder="仅发布者和履约中的承接人可见" bindinput="input" />
 </view>
-<view wx:if="{{cat.scene!=='EXPRESS'}}">
+<view wx:if="{{cat.id && cat.scene!=='EXPRESS'}}">
 <view class="label">物品名称或商品清单</view>
-<input type="text" data-key="item" value="{{item}}" placeholder="填写名称及规格" maxlength="100" bindinput="input" />
+<input maxlength="200" type="text" data-key="item" value="{{item}}" placeholder="填写名称及规格" bindinput="input" />
 <view class="label">数量</view>
 <input type="number" data-key="quantity" value="{{quantity}}" placeholder="1 至 999" maxlength="3" bindinput="input" />
 </view>
 <view wx:if="{{cat.scene==='PURCHASE'}}">
 <view class="label">购物预算（元）</view>
-<input type="digit" data-key="budget" value="{{budget}}" placeholder="可选，线下协商" maxlength="100" bindinput="input" />
+<input maxlength="10" type="digit" data-key="budget" value="{{budget}}" placeholder="可选，线下协商" bindinput="input" />
 <view class="between gap">允许替代商品<switch checked="{{substitute}}" color="#087955" data-key="substitute" bindchange="input"/>
 </view>
 <view wx:if="{{substitute}}">
 <view class="label">替代说明</view>
-<input type="text" data-key="rule" value="{{rule}}" placeholder="可接受的替代品" maxlength="100" bindinput="input" />
+<input maxlength="200" type="text" data-key="rule" value="{{rule}}" placeholder="可接受的替代品" bindinput="input" />
 </view>
 </view>
 <view wx:if="{{cat.scene==='DELIVERY'}}">
 <view class="label">交接备注</view>
-<input type="text" data-key="handover" value="{{handover}}" placeholder="可选" maxlength="100" bindinput="input" />
+<input maxlength="200" type="text" data-key="handover" value="{{handover}}" placeholder="可选" bindinput="input" />
 </view>
 </view>
 <view class="card">
@@ -52,10 +57,10 @@
 <text class="link">从常用地址选择 ›</text>
 </picker>
 </view>
-<input bindinput="manual" data-key="pickup" value="{{pickup}}" placeholder="具体地点，如北门驿站"/>
+<input maxlength="200" bindinput="manual" data-key="pickup" value="{{pickup}}" placeholder="具体地点，如北门驿站"/>
 <view class="row gap">
-<input class="grow" data-key="campus" value="{{campus}}" bindinput="manual" placeholder="校区（选填）"/>
-<input class="grow" data-key="area" value="{{area}}" bindinput="manual" placeholder="区域（选填）"/>
+<input maxlength="40" class="grow" data-key="campus" value="{{campus}}" bindinput="manual" placeholder="校区（选填）"/>
+<input maxlength="40" class="grow" data-key="area" value="{{area}}" bindinput="manual" placeholder="区域（选填）"/>
 </view>
 <view class="between gap">
 <text class="bold">送达地点</text>
@@ -63,13 +68,13 @@
 <text class="link">从常用地址选择 ›</text>
 </picker>
 </view>
-<input bindinput="manual" data-key="destination" value="{{destination}}" placeholder="具体地点，如宿舍楼下"/>
+<input maxlength="200" bindinput="manual" data-key="destination" value="{{destination}}" placeholder="具体地点，如宿舍楼下"/>
 <view class="row gap">
-<input class="grow" data-key="destCampus" value="{{destCampus}}" bindinput="manual" placeholder="校区（选填）"/>
-<input class="grow" data-key="destArea" value="{{destArea}}" bindinput="manual" placeholder="区域（选填）"/>
+<input maxlength="40" class="grow" data-key="destCampus" value="{{destCampus}}" bindinput="manual" placeholder="校区（选填）"/>
+<input maxlength="40" class="grow" data-key="destArea" value="{{destArea}}" bindinput="manual" placeholder="区域（选填）"/>
 </view>
 <view class="label">联系人</view>
-<input type="text" data-key="contact" value="{{contact}}" placeholder="姓名" maxlength="100" bindinput="input" />
+<input maxlength="30" type="text" data-key="contact" value="{{contact}}" placeholder="姓名" bindinput="input" />
 <view class="label">联系电话</view>
 <input type="number" data-key="phone" value="{{phone}}" placeholder="11 位手机号码" maxlength="11" bindinput="input" />
 </view>
@@ -90,8 +95,8 @@
 <view class="chips"><text wx:for="{{[30,60,120]}}" wx:key="*this" class="chip" data-minutes="{{item}}" bindtap="quick">{{item}} 分钟后</text></view>
 <view class="label">跑腿报酬（元）</view>
 <view class="chips"><text wx:for="{{[3,5,8,10]}}" wx:key="*this" class="chip" data-reward="{{item}}" bindtap="quick">¥ {{item}}</text></view>
-<input type="digit" data-key="reward" value="{{reward}}" placeholder="可选，最多两位小数" maxlength="100" bindinput="input" />
+<input maxlength="10" type="digit" data-key="reward" value="{{reward}}" placeholder="可选，最多两位小数" bindinput="input" />
 <view class="hint">报酬仅用于约定与记账，平台不提供支付。</view>
 </view>
-<button disabled="{{busy || needsPhone || loading || error}}" bindtap="submit">确认发布</button>
+<button disabled="{{busy || needsPhone || loading || error || !cat.id}}" bindtap="submit">{{uncertain?'核对并提交':'确认发布'}}</button>
 </view>

@@ -2,7 +2,7 @@
 <view class="error" wx:if="{{error}}" bindtap="refresh">{{error}} · 点击重试</view>
 <view class="between">
 <text class="muted">{{pageNum>1?'查看历史中，刷新回到最新':'仅限本轮沟通 · 自动刷新'}}</text>
-<text class="link" bindtap="refresh">刷新消息</text>
+<text class="link" bindtap="refresh">{{newer?'有新消息，查看最新':'刷新消息'}}</text>
 </view>
 <button wx:if="{{hasMore}}" class="weak" bindtap="more" disabled="{{busy}}">更早消息</button>
 <view wx:if="{{!loading && !error && !records.length}}" class="empty">{{empty || '暂时没有记录'}}</view>

@@ -1,0 +1,22 @@
+[Unit]
+Description=Qinghe Campus API
+After=network-online.target mysql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=qinghe
+Group=qinghe
+WorkingDirectory=/opt/qinghe
+ExecStart=/usr/bin/java -Dfile.encoding=UTF-8 -jar /opt/qinghe/campus.jar
+Restart=on-failure
+RestartSec=10
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/opt/qinghe/backups
+
+[Install]
+WantedBy=multi-user.target
