@@ -1,4 +1,4 @@
-const {api,page,post,nav,confirm,yuan,imageSource}=require('../../utils/lib')
+const {api,page,post,nav,confirm,yuan,imageSource,clearImageCache}=require('../../utils/lib')
 Page(page('profile',{
   data:{user:{},links:[{icon:'mine',text:'我的订单',url:'mine'},{icon:'hall',text:'推荐偏好',url:'prefs'},{icon:'income',text:'收入账单',url:'income'},{icon:'pin',text:'常用地址',url:'address'},{icon:'bell',text:'消息中心与校园公告',url:'news'},{icon:'cases',text:'我的投诉',url:'cases'}]},
   async load(seq){
@@ -15,6 +15,7 @@ Page(page('profile',{
       try{await post('/auth/logout')}
       finally{
         if(token===wx.getStorageSync('token')){
+          clearImageCache()
           wx.removeStorageSync('token')
           nav('login',true)
         }

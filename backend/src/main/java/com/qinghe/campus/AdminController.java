@@ -17,6 +17,9 @@ class AdminController {
     AdminController(Db db,OrderService orders,PolicyService policy){this.db=db;this.orders=orders;this.policy=policy;}
 
     private Object table(Map<String,String> q,String base,String filters,String search,String clock,String sort){
+        return ok(queryPage(q,base,filters,search,clock,sort));
+    }
+    private Map<String,Object> queryPage(Map<String,String> q,String base,String filters,String search,String clock,String sort){
         var sql=new StringBuilder(base+" WHERE 1=1");
         List<Object> args=new ArrayList<>();
         for(String key:filters.split(","))if(!opt(q,key,60).isEmpty()){
@@ -31,7 +34,7 @@ class AdminController {
             var d=dates(q);
             sql.append(" AND "+clock+">=? AND "+clock+"<?");args.add(d.from());args.add(d.to());
         }
-        return ok(db.page(q,sql.toString(),sort,args.toArray()));
+        return db.page(q,sql.toString(),sort,args.toArray());
     }
     @GetMapping("/users")
     Object users(@RequestParam Map<String,String> q){
@@ -73,12 +76,15 @@ class AdminController {
     }
     @GetMapping("/orders")
     Object list(@RequestParam Map<String,String> q){
-        return table(q,"SELECT "+SUMMARY+",publisherId,runnerId FROM orders","publisherId,runnerId,categoryId,status","no,title","created","created DESC,id DESC");
+        var result=queryPage(q,"SELECT "+SUMMARY+",publisherId,runnerId FROM orders","publisherId,runnerId,categoryId,status","no,title","created","created DESC,id DESC");
+        OrderService.redactPage(result);
+        return ok(result);
     }
     @GetMapping("/orders/{id}")
     Object detail(@PathVariable int id){
         var o=db.get("SELECT * FROM orders WHERE id=?",id);
         var extra=object(o.get("extra"));extra.remove("code");
+        OrderService.redactHistory(o);
         o.remove("requestId");o.remove("phone");o.remove("contact");
         o.putAll(map("extra",extra,"timeline",orders.timeline(id),"evaluation",db.one("SELECT * FROM evaluations WHERE orderId=?",id),
             "people",db.all("SELECT "+PUBLIC_USER+" FROM users WHERE id IN (?,?)",o.get("publisherId"),o.get("runnerId"))));
@@ -112,7 +118,9 @@ class AdminController {
             SELECT r.runnerId FROM complaint_runners r JOIN orders o ON o.id=? AND o.publisherId=?
             WHERE r.id=? AND NOT EXISTS(SELECT 1 FROM credits WHERE ref=?)
             """,row.get("orderId"),row.get("userId"),id,"case:"+row.get("orderId")+":"+row.get("round"))!=null;
-        row.putAll(map("canScore",can,"order",db.get("SELECT "+SUMMARY+" FROM orders WHERE id=?",row.get("orderId")),
+        var order=db.get("SELECT "+SUMMARY+" FROM orders WHERE id=?",row.get("orderId"));
+        OrderService.redactHistory(order);
+        row.putAll(map("canScore",can,"order",order,
             "actions",db.all("SELECT * FROM audit WHERE subject='complaints' AND target=? AND action='处理投诉' ORDER BY id",id)));
         return ok(row);
     }

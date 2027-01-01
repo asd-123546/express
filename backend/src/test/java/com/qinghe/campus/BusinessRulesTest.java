@@ -61,6 +61,41 @@ class BusinessRulesTest {
         assertEquals("详细地点接单后可见",OrderService.brief("房间703"));
         assertEquals("",OrderService.region("302寝室"));
     }
+    @Test void accountUploadLimits(){
+        var images=new ImageService(null);
+        images.perMinute=12;images.dailyBytes=100;images.storedBytes=250;
+        images.checkQuota(11,90,240,10);
+        assertEquals(429,assertThrows(Failure.class,()->images.checkQuota(12,1,1,1)).status);
+        assertEquals(429,assertThrows(Failure.class,()->images.checkQuota(1,91,100,10)).status);
+        assertEquals(429,assertThrows(Failure.class,()->images.checkQuota(1,1,241,10)).status);
+    }
+    @Test void removeMetadataAndRestoreCameraOrientation()throws Exception{
+        var image=new java.awt.image.BufferedImage(32,16,java.awt.image.BufferedImage.TYPE_INT_RGB);
+        var raw=new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(image,"jpeg",raw);
+        var source=raw.toByteArray();
+        var exif=java.util.HexFormat.of().parseHex("ffe1002245786966000049492a0008000000010012010300010000000600000000000000");
+        var tagged=new java.io.ByteArrayOutputStream();
+        tagged.write(source,0,2);tagged.write(exif);tagged.write(source,2,source.length-2);
+        assertEquals(6,ImageSanitizer.orientation(tagged.toByteArray(),false));
+        var clean=ImageSanitizer.encode(tagged.toByteArray(),false);
+        var decoded=javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(clean));
+        assertEquals(16,decoded.getWidth());assertEquals(32,decoded.getHeight());
+        assertFalse(new String(clean,java.nio.charset.StandardCharsets.ISO_8859_1).contains("Exif"));
+        assertThrows(Failure.class,()->ImageSanitizer.encode(new byte[40],false));
+    }
+    @Test void redactOnlyAfterService(){
+        for(String status:List.of("ACCEPTED","IN_PROGRESS","WAIT_CONFIRM","CANCELLED","COMPLETED","EXPIRED")){
+            var row=map("status",status,"pickup","北门驿站 302室","destination","松园公寓2栋603","pickupBrief","302室");
+            OrderService.redactHistory(row);
+            if(ACTIVE.contains(status))assertEquals("北门驿站 302室",row.get("pickup"));
+            else{
+                assertEquals("北门驿站",row.get("pickup"));
+                assertEquals("松园公寓2栋",row.get("destination"));
+                assertFalse(row.containsKey("pickupBrief"));
+            }
+        }
+    }
     @Test void moneyUsesCents(){
         assertEquals(850,money("8.50"));
         assertEquals(1,money("0.01"));

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {randomBytes} from 'node:crypto'
-import {mkdtempDisposableSync,readFileSync} from 'node:fs'
+import {mkdtempDisposableSync,readFileSync,existsSync,readdirSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
 import {execFileSync} from 'node:child_process'
@@ -15,6 +15,13 @@ for(const url of ['', 'http://demo.cn','https://127.0.0.1','https://127.1','http
   assert.throws(()=>settings(url,appId))
 }
 assert.throws(()=>settings(origin,'touristappid'))
+if(process.env.CAMPUS_RELEASE_JAR){
+  const classes=resolve(process.env.CAMPUS_RELEASE_JAR,'..','classes')
+  assert.deepEqual(readdirSync(join(classes,'web')),['admin'])
+  assert.deepEqual(readdirSync(join(classes,'sql')).sort(),['01-schema.sql','02-order-check.sql','03-check.sql'])
+  assert(existsSync(join(classes,'com/qinghe/campus/ImageSanitizer.class')))
+  console.log('PASS 正式中间目录仅含管理端和三份业务 SQL')
+}
 const local=readFileSync('utils/config.js','utf8')
 const project=readFileSync('project.config.json','utf8')
 const idea=readFileSync('backend/.run/Qinghe.run.xml','utf8')

@@ -28,7 +28,7 @@
 
 ## 正式部署
 
-在根目录运行 `npm run build:release` 或在 backend 运行 `mvn -Prelease package`。正式 JAR 位于 `target/release/campus.jar`，不含预览资源和演示 SQL。首次部署请准备独立的正式库、服务端微信凭据和初始管理员密码。参见[部署与上线检查](../docs/微信小程序部署与上线检查.md)和 [Nginx 模板](deploy/nginx.conf.example)。
+在根目录运行 `npm run build:release` 或在 backend 运行 `mvn -Prelease clean package`。正式 JAR 位于 `target/release/campus.jar`，不含预览资源和演示 SQL。首次部署请准备独立的正式库、服务端微信凭据和初始管理员密码。参见[部署与上线检查](../docs/微信小程序部署与上线检查.md)和 [Nginx 模板](deploy/nginx.conf.example)。
 
 ## 业务结构
 

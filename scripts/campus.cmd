@@ -60,7 +60,7 @@ if errorlevel 1 exit /b 1
 node tests\mysql.mjs --browser
 exit /b %errorlevel%
 :release
-call mvn.cmd -B -ntp -f backend\pom.xml -Prelease -DskipTests package
+call mvn.cmd -B -ntp -f backend\pom.xml -Prelease -DskipTests clean package
 exit /b %errorlevel%
 :build
 call mvn.cmd -B -ntp -f backend\pom.xml package

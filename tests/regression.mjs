@@ -38,7 +38,8 @@ const order=(extra={})=>({requestId:random(),categoryId:1,title:'测试快递',d
   await a('/files/images/'+apply.image,undefined,403)
   await a('/admin/applications',undefined,403)
   const first='/admin/applications/'+(await d('/runner')).id
-  assert((await admin(first+'/view',{})).url.endsWith(pic))
+  const saved=await db.one('SELECT bytes FROM images WHERE id=?',apply.image)
+  assert.equal((await admin(first+'/view',{})).url,'data:image/png;base64,'+saved.bytes.toString('base64'))
   await put(admin,first,{status:'REJECTED',reason:'图片需补充'})
   await d('/runner',{...apply,image:await upload(d)})
   const second='/admin/applications/'+(await d('/runner')).id
@@ -104,6 +105,8 @@ const order=(extra={})=>({requestId:random(),categoryId:1,title:'测试快递',d
   await admin('/admin/penalties/'+issue.id,{rule:'COMPLAINT',reason:'重复处罚'},409)
   await admin('/admin'+p+'/handle',{action:'reverse',reason:'撤销'})
   assert.equal((await c('/users/me')).balance,balance-25)
+  assert.equal((await c(p)).pickup,'详细地点已隐藏')
+  assert.equal((await a(p)).pickup,'仓库')
   const suspended=await create()
   await c(suspended+'/accept',{},403)
   const blocked=await c('/orders/recommendations')
@@ -130,6 +133,15 @@ const order=(extra={})=>({requestId:random(),categoryId:1,title:'测试快递',d
   const {name}=await admin('/admin/backup',{})
   assert(existsSync(join(root,name)))
   assert((await db.one('SELECT length(bytes) n FROM images WHERE id=?',apply.image)).n>0)
+  const quotaToken=(await anon('/auth/demo',{account:1})).token
+  const recent=await db.one('SELECT COUNT(*) n FROM images WHERE owner=1 AND created>?',Date.now()-60000)
+  for(let i=Number(recent.n);i<11;i++)await upload(a)
+  const results=await Promise.all([0,1].map(()=>fetch(base+'/files/images',{
+    method:'POST',headers:{authorization:'Bearer '+quotaToken,'content-type':'application/json'},body:JSON.stringify({data:pic})
+  })))
+  assert.deepEqual(results.map(r=>r.status).sort(),[200,429])
+  await upload(b)
+  console.log('PASS 每分钟按账号限制上传，最后一个名额并发请求只成功一次，其他账号不受影响')
   const next=random()
   await admin('/admin/password',{current:password,next})
   await admin('/admin/settings',undefined,401)

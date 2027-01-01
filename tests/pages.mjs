@@ -116,6 +116,20 @@ home.setData({guest:false,notices:[{id:3}],notice:{id:3}})
 home.lastCheck=0
 await home.tick()
 assert.equal(home.data.notice,null)
+const cacheFiles=new Set(['qinghe-preview.jpg','qinghe-avatar.png','user-picture.png'])
+wx.env={USER_DATA_PATH:'/sandbox'}
+wx.getFileSystemManager=()=>({
+  readdirSync:()=>Array.from(cacheFiles),
+  unlinkSync:p=>cacheFiles.delete(p.split('/').pop()),
+  writeFileSync:p=>cacheFiles.add(p.split('/').pop())
+})
+const imageResponse=()=>({url:'data:image/png;base64,AA=='})
+lib.clearImageCache()
+assert.deepEqual([...cacheFiles],['user-picture.png'])
+respond=imageResponse
+const originalImage=await lib.imageSource(1,'avatar')
+await lib.imageSource(2)
+assert.equal(cacheFiles.size,3)
 const profile=load('profile')
 const seen=[]
 respond=path=>{seen.push(path);return {id:2,nickname:'同学',canViewIncome:false}}
@@ -125,6 +139,16 @@ assert.equal(profile.data.user.canViewIncome,false)
 respond=()=>({code:503,message:'暂时不可用'})
 await profile.logout()
 assert(!session.has('token'))
+assert.deepEqual([...cacheFiles],['user-picture.png'])
+session.set('token','other-user')
+respond=imageResponse
+const newImage=await lib.imageSource(1,'avatar')
+assert.notEqual(originalImage,newImage)
+respond=()=>({code:401,message:'请重新登录'})
+await assert.rejects(lib.api('/users/me'))
+assert.deepEqual([...cacheFiles],['user-picture.png'])
+assert(!session.has('token'))
+console.log('PASS 退出失败、切换会话和 401 均清理应用自己的头像和凭证文件')
 console.log('PASS 分类停用保留表单、撤回公告清空正文、非跑腿员跳过收入查询、退出失败清除本地会话')
 session.clear()
 const login=load('login')

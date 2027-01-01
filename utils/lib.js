@@ -61,6 +61,7 @@ function api(path,method='GET',data){
       const body=res.data||{}
       if(body&&body.code===0)return resolve(body.data)
       if(res.statusCode===401&&wx.getStorageSync('token')){
+        clearImageCache()
         wx.removeStorageSync('token')
         nav('login',true)
       }
@@ -103,18 +104,37 @@ async function upload(){
       },fail:e=>/cancel/i.test(e.errMsg||'')?resolve(null):reject(Error('无法选择图片，请检查相机或相册权限'))})
   })
 }
+// 文件名只含本次登录的随机标记，不写入 token。兼容清理旧版固定文件名。
+let imageScope='',previewPending=false
+function clearImageCache(previewsOnly=false){
+  previewPending=false
+  if(!previewsOnly)imageScope=Date.now().toString(36)+Math.random().toString(36).slice(2)
+  if(!wx.env||!wx.env.USER_DATA_PATH||!wx.getFileSystemManager)return
+  try{
+    const fs=wx.getFileSystemManager(),dir=wx.env.USER_DATA_PATH
+    for(const name of fs.readdirSync(dir)){
+      const match=/^qinghe-(avatar|preview)(?:-[a-z0-9]+)?\.(png|jpg)$/.exec(name)
+      if(!match||(previewsOnly&&match[1]!=='preview'))continue
+      try{fs.unlinkSync(dir+'/'+name)}catch(e){/* 文件占用时下次清理 */}
+    }
+  }catch(e){/* 无法枚举时仍继续退出登录 */}
+}
 async function imageSource(id,slot='preview'){
+  if(!imageScope)clearImageCache()
+  const scope=imageScope,token=wx.getStorageSync('token')
   const {url}=await api('/files/images/'+id)
-  // 在小程序中先写临时文件，预览 API 无需传递访问令牌。
-  if(wx.env.USER_DATA_PATH){
-    const file=wx.env.USER_DATA_PATH+'/qinghe-'+slot+'.'+(url.includes('image/png')?'png':'jpg')
+  if(scope!==imageScope||token!==wx.getStorageSync('token'))throw Error('账号已切换')
+  if(wx.env&&wx.env.USER_DATA_PATH){
+    const file=wx.env.USER_DATA_PATH+'/qinghe-'+slot+'-'+scope+'.'+(url.includes('image/png')?'png':'jpg')
     wx.getFileSystemManager().writeFileSync(file,url.split(',')[1],'base64')
     return file
   }
   return url
 }
 async function showImage(id){
-  wx.previewImage({urls:[await imageSource(id)]})
+  const file=await imageSource(id)
+  previewPending=true
+  wx.previewImage({urls:[file],fail:()=>clearImageCache(true)})
 }
 function page(name,options){
   const methods={
@@ -122,6 +142,8 @@ function page(name,options){
     onHide(){this.visible=false;this.seq++;clearInterval(this.ticker);if(options.leave)options.leave.call(this)},
     onUnload(){this.onHide()},
     onShow(){
+      if(!imageScope)clearImageCache()
+      else if(previewPending)clearImageCache(true)
       this.visible=true
       clearInterval(this.ticker)
       if(name!=='login'&&name!=='home'&&!wx.getStorageSync('token')){
@@ -181,4 +203,4 @@ function page(name,options){
   methods.data={name,loading:false,error:'',empty:'',busy:false,records:[],pageNum:1,hasMore:false,total:0,...options.data}
   return methods
 }
-module.exports={resume,badge,api,post,put,nav,tip,fmt,date,order,yuan,page,confirm,query,upload,imageSource,states,roles,proofs,kinds,problems,caseStates}
+module.exports={clearImageCache,resume,badge,api,post,put,nav,tip,fmt,date,order,yuan,page,confirm,query,upload,imageSource,states,roles,proofs,kinds,problems,caseStates}

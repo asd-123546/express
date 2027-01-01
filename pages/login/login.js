@@ -1,4 +1,4 @@
-const {api,post,page,resume}=require('../../utils/lib')
+const {api,post,page,resume,clearImageCache}=require('../../utils/lib')
 const {demoAccounts,demoLogin,appId}=require('../../utils/config')
 Page(page('login',{
   data:{accounts:demoAccounts||[],demo:false,ready:false},
@@ -22,6 +22,7 @@ Page(page('login',{
       const code=await new Promise((resolve,reject)=>wx.login({success:r=>r.code?resolve(r.code):reject(Error('微信登录失败')),fail:()=>reject(Error('请在微信中登录'))}))
       result=await post('/auth/wechat-login',{code})
     }
+    clearImageCache()
     wx.setStorageSync('token',result.token)
     resume()
   })}

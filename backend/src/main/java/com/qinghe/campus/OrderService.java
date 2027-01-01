@@ -33,6 +33,19 @@ class OrderService {
         for(String key:List.of("pickup","destination"))row.put(key,brief(row.get(key)));
         for(String key:List.of("campus","area","destCampus","destArea"))row.put(key,region(row.get(key)));
     }
+    // 对历史记录按当前规则重新提取摘要，兼容旧数据中保存的完整地点。
+    static void redactHistory(Map<String,Object> row){
+        if(ACTIVE.contains(row.get("status")))return;
+        hide(row);
+        for(String key:List.of("pickup","destination")){
+            row.remove(key+"Brief");
+            if("详细地点接单后可见".equals(row.get(key)))row.put(key,"详细地点已隐藏");
+        }
+    }
+    @SuppressWarnings("unchecked")
+    static void redactPage(Map<String,Object> result){
+        ((List<Map<String,Object>>)result.get("records")).forEach(OrderService::redactHistory);
+    }
     void location(int uid,Map<String,Object> row,Map<String,Object> b,String key,boolean dest){
         String campus=dest?"destCampus":"campus",area=dest?"destArea":"area";
         if(b.get(key+"Id")!=null&&!"".equals(b.get(key+"Id"))){
@@ -110,6 +123,7 @@ class OrderService {
         var result=rec?recommendation.list(uid,q,sql,args,now):db.page(q,sql,sort,args.toArray());
         if(result.containsKey("blockedReason"))return result;
         if(!hall){
+            if("accepted".equals(scope))redactPage(result);
             var counts=map();
             for(var r:db.all("SELECT status,count(*) n FROM orders WHERE "+owner+"=? GROUP BY status",uid))counts.put((String)r.get("status"),r.get("n"));
             result.put("counts",counts);return result;
@@ -167,7 +181,10 @@ class OrderService {
         }
         boolean active=ACTIVE.contains(o.get("status"));
         o.remove("requestId");
-        if(runner&&!active){extra.remove("code");o.remove("phone");o.remove("contact");}
+        if(runner&&!active){
+            extra.remove("code");o.remove("phone");o.remove("contact");
+            redactHistory(o);
+        }
         var other=o.get(owner?"runnerId":"publisherId");
         if(other!=null){
             var peer=db.get("SELECT nickname,phone FROM users WHERE id=?",other);

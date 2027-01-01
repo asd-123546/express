@@ -13,6 +13,7 @@
   <version>2.0.0</version>
   <properties>
     <java.version>17</java.version>
+    <tomcat.version>10.1.63</tomcat.version>
     <campus.output>target</campus.output>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
   </properties>
@@ -45,27 +46,47 @@
   <build>
     <directory>${campus.output}</directory>
     <finalName>campus</finalName>
-    <resources>
-      <resource><directory>src/main/resources</directory></resource>
-      <resource><directory>../database/mysql</directory><targetPath>sql</targetPath><includes><include>*.sql</include></includes></resource>
-      <resource><directory>../admin</directory><targetPath>web/admin</targetPath></resource>
-      <resource><directory>../preview</directory><targetPath>web/preview</targetPath></resource>
-      <resource><directory>..</directory><targetPath>web/mini</targetPath><includes>
-        <include>app.json</include><include>app.wxss</include><include>pages/**</include><include>icons/*.png</include>
-        <include>utils/lib.js</include><include>utils/config.js</include>
-      </includes></resource>
-    </resources>
+
     <plugins>
       <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin>
     </plugins>
   </build>
   <profiles>
     <profile>
+      <id>local</id>
+      <activation><activeByDefault>true</activeByDefault></activation>
+      <build>
+        <resources>
+          <resource><directory>src/main/resources</directory></resource>
+          <resource><directory>../database/mysql</directory><targetPath>sql</targetPath><includes><include>*.sql</include></includes></resource>
+          <resource><directory>../admin</directory><targetPath>web/admin</targetPath></resource>
+          <resource><directory>../preview</directory><targetPath>web/preview</targetPath></resource>
+          <resource><directory>..</directory><targetPath>web/mini</targetPath><includes>
+            <include>app.json</include><include>app.wxss</include><include>pages/**</include><include>icons/*.png</include>
+            <include>utils/lib.js</include><include>utils/config.js</include>
+          </includes></resource>
+        </resources>
+      </build>
+    </profile>
+    <profile>
       <id>release</id>
       <properties>
         <campus.output>target/release</campus.output>
       </properties>
       <build>
+        <resources>
+          <resource><directory>src/main/resources</directory></resource>
+          <resource>
+            <directory>../database/mysql</directory>
+            <targetPath>sql</targetPath>
+            <includes>
+              <include>01-schema.sql</include>
+              <include>02-order-check.sql</include>
+              <include>03-check.sql</include>
+            </includes>
+          </resource>
+          <resource><directory>../admin</directory><targetPath>web/admin</targetPath></resource>
+        </resources>
         <plugins>
           <plugin>
             <groupId>org.apache.maven.plugins</groupId>
